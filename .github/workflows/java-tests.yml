@@ -3,7 +3,9 @@ name: Java MVP tests
 on:
   push:
     branches:
-      - test/real-citycode-evidence-chain
+      - main
+      - 'feature/**'
+      - 'test/**'
   pull_request:
   workflow_dispatch:
 
@@ -34,3 +36,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceChainBuilderTest
       - name: Integration test real cityCode chain
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RealCityCodeChainTest
+      - name: Test impact finding builder
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingBuilderTest
+      - name: Generate evidence-backed impact finding
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingDemo
