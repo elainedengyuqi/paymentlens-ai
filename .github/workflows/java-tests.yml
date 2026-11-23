@@ -44,3 +44,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactAnalyzerTest
       - name: Generate report from BA requirement
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactCli "We are introducing VN IBFT Name Validation. Identify impacted components."
+      - name: Test lexical evidence retrieval
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementEvidenceRetrieverTest
+      - name: Retrieve candidate evidence for general requirement
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceRetrievalCli "Change cityCode validation in payment API"

@@ -17,6 +17,7 @@ This repository is a fictional, self-contained demo, **not** production banking 
 - `EvidenceChainBuilder`: connect `FlowFact` edges by exact full symbol-label equality. Each chain keeps the weakest hop status.
 - `ImpactFindingBuilder`: format completed downstream chains for BA readers while keeping analyst-authored risk hypotheses and open questions separate from proven code facts.
 - `RequirementImpactAnalyzer` and `RequirementImpactCli`: accept a text requirement and, **only for the explicitly recognized fictional VN IBFT name-validation scenario**, select exact existing code evidence to produce a finding. Unsupported requirements and missing evidence fail closed; this is deterministic routing, **not** general natural-language understanding or LLM retrieval.
+- `RequirementEvidenceRetriever` and `EvidenceRetrievalCli`: retrieve relevant candidate AST-derived flow facts, method calls and field accesses from business-source repositories for arbitrary requirement text using exact normalized word overlap. These **candidate hits do not establish impact or provenance**.
 
 ### Evidence confidence
 
@@ -37,6 +38,8 @@ java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingBuilde
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingDemo
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactCli "We are introducing VN IBFT Name Validation. Identify impacted components."
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactAnalyzerTest
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementEvidenceRetrieverTest
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceRetrievalCli "Change cityCode validation in payment API"
 ```
 
 `ImpactFindingDemo` builds an evidence-backed markdown report from real static-analysis facts for the **fictional Vietnam IBFT name-validation case**. Its risk statement and open questions are supplied as explicitly labeled analyst context; they are not automatically deduced by an LLM.
@@ -46,7 +49,7 @@ For the full automated regression suite, see `.github/workflows/java-tests.yml`.
 ## Planned, not implemented
 
 - API contract/schema evidence and metadata lookup/mapping evidence.
-- Generalizable natural-language BA requirements understanding, retrieval and evidence selection beyond the one explicit deterministic scenario.
+- Generalizable natural-language BA requirement understanding and automatically justified impact findings beyond the one explicit deterministic scenario. Candidate lexical evidence retrieval is implemented, but semantic retrieval and automatic chain selection are not.
 - LLM-assisted interpretation with citations and human review.
 - A UI or service API (for example FastAPI); not part of the current Java MVP.
 
@@ -64,3 +67,9 @@ The goal is evidence quality and interpretability, not maximizing a fabricated c
 The requirement text is currently used to recognize **one** supported scenario (Vietnam/VN IBFT name validation). This is a narrow rule-based scenario selector, not an open-domain agent. Matched requirements use the existing source-grounded cityCode-to-CMS five-hop evidence path; business hypotheses and open questions come from an explicit curated scenario template. For unrelated or ambiguous requirements, no findings are returned. The Java CLI exits with a nonzero code for unsupported input or missing code evidence.
 
 The requirement text is not an instruction for the analyzer to alter source files, and does not prove the original API field provenance or production behavior.
+
+## Generic candidate evidence retrieval (phase 4)
+
+`EvidenceRetrievalCli` accepts requirements that need not match the VN name-validation scenario. It collects Java evidence from `ArgumentFlowAnalyzer` and `DependencyGraphBuilder`, skips analyzer/demo source files, splits CamelCase and snake_case, and ranks individual facts using exact normalized word overlap. Hits include original evidence types, file/line, and matched query terms. It returns **candidate code locations**, not a business impact finding, and the presence of multiple hits does not prove they are connected. When nothing matches it reports zero candidates instead of inventing a relationship.
+
+This is deliberately lexical and bounded (maximum 20 results). Business synonyms, ISO 20022 field semantics, contract evidence, metadata evidence, semantic search and full interprocedural provenance remain future work.
