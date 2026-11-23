@@ -121,17 +121,17 @@ public final class ImpactFindingBuilder {
         text.append("**Downstream path status:** ").append(finding.downstreamPathStatus()).append("\n");
         text.append("**Original source provenance:** NOT ESTABLISHED");
         text.append(" (incoming evidence: ").append(finding.sourceProvenance()).append(")\n\n");
-        text.append("**Start:** \`").append(finding.start()).append("\`\n");
-        text.append("**Target:** \`").append(finding.target()).append("\`\n\n");
+        text.append("**Start:** `").append(finding.start()).append("`\n");
+        text.append("**Target:** `").append(finding.target()).append("`\n\n");
 
         text.append("### Code evidence (downstream path)\n");
         for (int i = 0; i < finding.pathEvidence().size(); i++) {
             FlowFact hop = finding.pathEvidence().get(i);
             text.append(i + 1).append(". ").append(hop.status()).append(" ")
-                .append(hop.kind()).append(" at \`").append(hop.sourceFile())
-                .append(":").append(hop.line()).append("\`\n")
-                .append("   - \`").append(hop.origin()).append("\` → \`")
-                .append(hop.destination()).append("\`\n");
+                .append(hop.kind()).append(" at `").append(hop.sourceFile())
+                .append(":").append(hop.line()).append("`\n")
+                .append("   - `").append(hop.origin()).append("` → `")
+                .append(hop.destination()).append("`\n");
         }
         text.append("\n### Incoming evidence at the start boundary\n");
         if (finding.incomingEvidence().isEmpty()) {
@@ -139,10 +139,10 @@ public final class ImpactFindingBuilder {
         } else {
             for (FlowFact fact : finding.incomingEvidence()) {
                 text.append("- ").append(fact.status()).append(" ")
-                    .append(fact.kind()).append(" at \`").append(fact.sourceFile())
-                    .append(":").append(fact.line()).append("\`: \`")
-                    .append(fact.origin()).append("\` → \`")
-                    .append(fact.destination()).append("\`\n");
+                    .append(fact.kind()).append(" at `").append(fact.sourceFile())
+                    .append(":").append(fact.line()).append("`: `")
+                    .append(fact.origin()).append("` → `")
+                    .append(fact.destination()).append("`\n");
             }
         }
         text.append("\n### Potential impact — analyst hypothesis (not code-confirmed)\n");
