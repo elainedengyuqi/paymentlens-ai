@@ -40,3 +40,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingBuilderTest
       - name: Generate evidence-backed impact finding
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.ImpactFindingDemo
+      - name: Test requirement intake on real repository
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactAnalyzerTest
+      - name: Generate report from BA requirement
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactCli "We are introducing VN IBFT Name Validation. Identify impacted components."
