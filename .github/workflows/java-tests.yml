@@ -1,0 +1,36 @@
+name: Java MVP tests
+
+on:
+  push:
+    branches:
+      - test/real-citycode-evidence-chain
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile all demo sources
+        run: |
+          mkdir -p out
+          find repositories -name '*.java' -type f -print0 | xargs -0 javac -d out
+      - name: Test payment scenarios
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.PaymentLensRegressionTest
+      - name: Test argument analysis
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.ArgumentFlowAnalyzerTest
+      - name: Test evidence aggregation
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceAggregatorTest
+      - name: Test evidence chain builder
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceChainBuilderTest
+      - name: Integration test real cityCode chain
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RealCityCodeChainTest
