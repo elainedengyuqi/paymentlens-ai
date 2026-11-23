@@ -117,7 +117,7 @@ public final class ImpactFindingBuilder {
         text.append("## ").append(finding.context().title()).append("\n\n");
         text.append("**Affected component (analyst context):** ")
             .append(finding.context().affectedComponent()).append("\n\n");
-        text.append("**Confirmed scope:** Downstream path from the named start to the named target only.\n");
+        text.append("**Evidence scope:** Downstream path from the named start to the named target only.\n");
         text.append("**Downstream path status:** ").append(finding.downstreamPathStatus()).append("\n");
         text.append("**Original source provenance:** NOT ESTABLISHED");
         text.append(" (incoming evidence: ").append(finding.sourceProvenance()).append(")\n\n");
