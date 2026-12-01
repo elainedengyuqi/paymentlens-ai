@@ -1,0 +1,117 @@
+package com.paymentlens.demo;
+
+import com.paymentlens.demo.ArgumentFlowAnalyzer.FlowFact;
+import com.paymentlens.demo.DependencyGraphBuilder.GraphAnalysis;
+import com.paymentlens.demo.RequirementImpactAnalyzer.Outcome;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.Executors;
+
+/**
+ * Local-only UI. Runs existing Java analysis against the fictional demo
+ * repositories. This is not a hosted application, multi-tenant service or LLM.
+ */
+public final class PaymentLensWebServer {
+    private static final int MAX_INPUT_BYTES = 8_192;
+    private static final Path HTML = Path.of("web", "index.html");
+
+    private PaymentLensWebServer() {}
+
+    public static void main(String[] args) throws IOException {
+        int port = args.length == 0 ? 8080 : Integer.parseInt(args[0]);
+        HttpServer server = createServer(port);
+        server.start();
+        System.out.println("PaymentLens UI available at http://127.0.0.1:" + server.getAddress().getPort());
+        System.out.println("Use Ctrl+C to stop the server.");
+    }
+
+    /** Package-visible for local HTTP integration tests. */
+    static HttpServer createServer(int port) throws IOException {
+        if (!Files.isRegularFile(HTML)) {
+            throw new IOException("Missing web/index.html. Run from the repository root.");
+        }
+        // Analyze once per server start; requests never alter or execute repository code.
+        List<FlowFact> facts = ArgumentFlowAnalyzer.analyze(Path.of("repositories"));
+        GraphAnalysis graph = new DependencyGraphBuilder().analyze(Path.of("repositories"));
+        HttpServer server = HttpServer.create(
+            new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        server.setExecutor(Executors.newFixedThreadPool(4));
+        server.createContext("/", exchange -> {
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                send(exchange, 405, "text/plain", "Method not allowed");
+                return;
+            }
+            if (!"/".equals(exchange.getRequestURI().getPath())) {
+                send(exchange, 404, "text/plain", "Not found");
+                return;
+            }
+            send(exchange, 200, "text/html", Files.readString(HTML, StandardCharsets.UTF_8));
+        });
+        server.createContext("/health", exchange -> {
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                send(exchange, 405, "text/plain", "Method not allowed");
+                return;
+            }
+            send(exchange, 200, "text/plain", "ready");
+        });
+        server.createContext("/api/analyze", exchange -> {
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                send(exchange, 405, "text/plain", "Method not allowed");
+                return;
+            }
+            byte[] data = exchange.getRequestBody().readNBytes(MAX_INPUT_BYTES + 1);
+            if (data.length > MAX_INPUT_BYTES) {
+                send(exchange, 413, "text/plain", "Requirement exceeds 8192 bytes.");
+                return;
+            }
+            String requirement = new String(data, StandardCharsets.UTF_8).trim();
+            if (requirement.isBlank()) {
+                send(exchange, 400, "text/plain", "Please enter a requirement.");
+                return;
+            }
+            try {
+                var known = RequirementImpactAnalyzer.analyze(requirement, facts);
+                if (known.outcome() == Outcome.SUPPORTED) {
+                    send(exchange, 200, "text/plain",
+                        RequirementImpactAnalyzer.toMarkdown(requirement, known));
+                    return;
+                }
+                var retrieval = RequirementEvidenceRetriever.retrieve(requirement, facts, graph, 20);
+                var discovery = AutomaticEvidencePathFinder.discover(retrieval, facts);
+                String result = "# Exploratory analysis — no validated business impact finding\n\n"
+                    + "No supported impact scenario was recognized. The following results are "
+                    + "lexical code candidates and possible static FlowFact paths only.\n\n"
+                    + RequirementEvidenceRetriever.toMarkdown(requirement, retrieval)
+                    + "\n" + AutomaticEvidencePathFinder.toMarkdown(requirement, discovery);
+                send(exchange, 200, "text/plain", result);
+            } catch (RuntimeException exception) {
+                // Do not leak stack traces or machine paths to UI clients.
+                send(exchange, 500, "text/plain", "Analysis failed. Check the server logs.");
+                exception.printStackTrace(System.err);
+            }
+        });
+        return server;
+    }
+
+    private static void send(HttpExchange exchange, int code, String mime, String body)
+        throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", mime + "; charset=utf-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        exchange.getResponseHeaders().set("Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'");
+        exchange.sendResponseHeaders(code, bytes.length);
+        try (var output = exchange.getResponseBody()) {
+            output.write(bytes);
+        }
+    }
+}
