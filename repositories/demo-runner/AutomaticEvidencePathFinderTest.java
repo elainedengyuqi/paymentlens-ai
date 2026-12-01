@@ -67,7 +67,7 @@ public final class AutomaticEvidencePathFinderTest {
             var facts = ArgumentFlowAnalyzer.analyze(Path.of("repositories"));
             var graph = new DependencyGraphBuilder().analyze(Path.of("repositories"));
             var retrieval = RequirementEvidenceRetriever.retrieve(
-                "city code name validation", facts, graph, 20);
+                "PaymentOrchestrator cityCode", facts, graph, 20);
             var discovered = AutomaticEvidencePathFinder.discover(retrieval, facts);
             check(!discovered.paths().isEmpty(), "no real evidence paths");
             check(discovered.paths().stream().allMatch(p -> p.hops().size() >= 2), "single hop promoted");
