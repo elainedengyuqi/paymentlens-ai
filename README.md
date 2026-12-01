@@ -18,6 +18,7 @@ This repository is a fictional, self-contained demo, **not** production banking 
 - `ImpactFindingBuilder`: format completed downstream chains for BA readers while keeping analyst-authored risk hypotheses and open questions separate from proven code facts.
 - `RequirementImpactAnalyzer` and `RequirementImpactCli`: accept a text requirement and, **only for the explicitly recognized fictional VN IBFT name-validation scenario**, select exact existing code evidence to produce a finding. Unsupported requirements and missing evidence fail closed; this is deterministic routing, **not** general natural-language understanding or LLM retrieval.
 - `RequirementEvidenceRetriever` and `EvidenceRetrievalCli`: retrieve relevant candidate AST-derived flow facts, method calls and field accesses from business-source repositories for arbitrary requirement text using exact normalized word overlap. These **candidate hits do not establish impact or provenance**.
+- `AutomaticEvidencePathFinder` and `AutomaticEvidencePathCli`: use lexical FlowFact hits as source seeds and traverse actual exact-label FlowFact edges to discover bounded multi-hop candidate paths. Non-flow graph hits are never linked as values; candidate path statuses are not business impact conclusions.
 
 ### Evidence confidence
 
@@ -40,6 +41,8 @@ java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactCl
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementImpactAnalyzerTest
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementEvidenceRetrieverTest
 java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceRetrievalCli "Change cityCode validation in payment API"
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathFinderTest
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathCli "Trace city code in name validation"
 ```
 
 `ImpactFindingDemo` builds an evidence-backed markdown report from real static-analysis facts for the **fictional Vietnam IBFT name-validation case**. Its risk statement and open questions are supplied as explicitly labeled analyst context; they are not automatically deduced by an LLM.
@@ -49,7 +52,7 @@ For the full automated regression suite, see `.github/workflows/java-tests.yml`.
 ## Planned, not implemented
 
 - API contract/schema evidence and metadata lookup/mapping evidence.
-- Generalizable natural-language BA requirement understanding and automatically justified impact findings beyond the one explicit deterministic scenario. Candidate lexical evidence retrieval is implemented, but semantic retrieval and automatic chain selection are not.
+- Generalizable natural-language BA requirement understanding and automatically justified impact findings beyond the one explicit deterministic scenario. Lexical retrieval and seed-based evidence path discovery are implemented, but semantic retrieval, meaningful business sink selection, and arbitrary impact findings are not.
 - LLM-assisted interpretation with citations and human review.
 - A UI or service API (for example FastAPI); not part of the current Java MVP.
 
@@ -73,3 +76,9 @@ The requirement text is not an instruction for the analyzer to alter source file
 `EvidenceRetrievalCli` accepts requirements that need not match the VN name-validation scenario. It collects Java evidence from `ArgumentFlowAnalyzer` and `DependencyGraphBuilder`, skips analyzer/demo source files, splits CamelCase and snake_case, and ranks individual facts using exact normalized word overlap. Hits include original evidence types, file/line, and matched query terms. It returns **candidate code locations**, not a business impact finding, and the presence of multiple hits does not prove they are connected. When nothing matches it reports zero candidates instead of inventing a relationship.
 
 This is deliberately lexical and bounded (maximum 20 results). Business synonyms, ISO 20022 field semantics, contract evidence, metadata evidence, semantic search and full interprocedural provenance remain future work.
+
+## Automatic evidence paths (phase 5 initial MVP)
+
+`AutomaticEvidencePathCli` runs lexical retrieval, uses matching **FlowFact origin** labels as starting points, then follows only exact `origin == previous destination` links across the **complete** analyzed fact set. No inferred getter/receiver association or similarity-based relationship is allowed. It displays each discovered multi-hop candidate with source lines, weakest hop status, and why traversal stopped (no further evidence, null destination, cycle, or depth limit). It caps path length and reported results.
+
+**Important:** a discovered chain is only a candidate path through known static facts. It is **not** proof of end-to-end original field provenance, a confirmed business impact, or production runtime behavior. Relevance scores only select seeds; call/field matches do not become FlowFact edges. Arbitrary requirements do not yet generate business Impact Findings. The original VN-specific impact workflow remains separate.
