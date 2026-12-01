@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 /**
  * Local-only UI. Runs existing Java analysis against the fictional demo
@@ -43,7 +42,6 @@ public final class PaymentLensWebServer {
         GraphAnalysis graph = new DependencyGraphBuilder().analyze(Path.of("repositories"));
         HttpServer server = HttpServer.create(
             new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
-        server.setExecutor(Executors.newFixedThreadPool(4));
         server.createContext("/", exchange -> {
             if (!"GET".equals(exchange.getRequestMethod())) {
                 send(exchange, 405, "text/plain", "Method not allowed");
