@@ -48,3 +48,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RequirementEvidenceRetrieverTest
       - name: Retrieve candidate evidence for general requirement
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.EvidenceRetrievalCli "Change cityCode validation in payment API"
+      - name: Test automatic evidence path discovery
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathFinderTest
+      - name: Generate requirement-seeded candidate paths
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathCli "Trace city code in name validation"
