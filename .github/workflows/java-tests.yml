@@ -52,3 +52,5 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathFinderTest
       - name: Generate requirement-seeded candidate paths
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.AutomaticEvidencePathCli "Trace city code in name validation"
+      - name: Test local web demo over HTTP
+        run: java --add-modules jdk.compiler,jdk.httpserver -cp out com.paymentlens.demo.PaymentLensWebServerTest
