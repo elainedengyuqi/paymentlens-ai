@@ -54,7 +54,7 @@ For the full automated regression suite, see `.github/workflows/java-tests.yml`.
 - API contract/schema evidence and metadata lookup/mapping evidence.
 - Generalizable natural-language BA requirement understanding and automatically justified impact findings beyond the one explicit deterministic scenario. Lexical retrieval and seed-based evidence path discovery are implemented, but semantic retrieval, meaningful business sink selection, and arbitrary impact findings are not.
 - LLM-assisted interpretation with citations and human review.
-- A UI or service API (for example FastAPI); not part of the current Java MVP.
+- Hosted service, deployment, authentication and multi-user support. A **local-only Java HTTP demo** is now provided, but FastAPI or a production API is not implemented.
 
 ## Current limitations
 
@@ -82,3 +82,19 @@ This is deliberately lexical and bounded (maximum 20 results). Business synonyms
 `AutomaticEvidencePathCli` runs lexical retrieval, uses matching **FlowFact origin** labels as starting points, then follows only exact `origin == previous destination` links across the **complete** analyzed fact set. No inferred getter/receiver association or similarity-based relationship is allowed. It displays each discovered multi-hop candidate with source lines, weakest hop status, and why traversal stopped (no further evidence, null destination, cycle, or depth limit). It caps path length and reported results.
 
 **Important:** a discovered chain is only a candidate path through known static facts. It is **not** proof of end-to-end original field provenance, a confirmed business impact, or production runtime behavior. Relevance scores only select seeds; call/field matches do not become FlowFact edges. Arbitrary requirements do not yet generate business Impact Findings. The original VN-specific impact workflow remains separate.
+
+## Run the local interactive web demo (Phase 6 UI prototype)
+
+Requires JDK 21. From the repository root, compile and run:
+
+```bash
+mkdir -p out
+find repositories -type f -name '*.java' -print0 | xargs -0 javac -d out
+java --add-modules jdk.compiler,jdk.httpserver -cp out com.paymentlens.demo.PaymentLensWebServer
+```
+
+Then open **http://127.0.0.1:8080/** in your browser. Press Ctrl+C in the terminal to stop it. To select a different port, append the port number after the Java class name. The server binds only to the loopback interface; it is not hosted on GitHub or reachable from other computers.
+
+**What the UI really does:** the local Java server analyzes the fictional repository Java files at startup, then accepts a text requirement. The existing explicitly supported VN IBFT name-validation case returns an evidence-backed Impact Finding with predefined analyst risk hypotheses. Other requirements return lexical candidate facts and bounded multi-hop evidence paths, *not* a completed business impact assessment. Results are read-only. There is no LLM, external API, production payment connection, or automated code modification. The page uses the actual Java analyzer, not hardcoded results.
+
+The HTTP server is for local demonstration and testing, **not production deployment**. It includes a basic loopback binding and input byte limit, but no account management, persistence, advanced request rate controls or security review. Run it only on trusted local demo code. The GitHub Actions workflow runs an actual HTTP end-to-end test via `PaymentLensWebServerTest`.
