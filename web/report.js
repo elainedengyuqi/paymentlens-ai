@@ -26,14 +26,11 @@
     const incoming = extract('### Incoming evidence at the start boundary', '### Potential impact');
     const risk = extract('### Potential impact — analyst hypothesis (not code-confirmed)', '### Open questions');
     const questions = extract('### Open questions — human confirmation required', null)
-      .split('
-').filter(line => /^- /.test(line)).map(line => line.slice(2).trim());
-    const lines = evidence.split('
-');
+      .split('\n').filter(line => /^- /.test(line)).map(line => line.slice(2).trim());
+    const lines = evidence.split('\n');
     const hops = [];
     for (let i = 0; i < lines.length; i++) {
-      const match = lines[i].match(/^(\d+)\. (CONFIRMED|PARTIAL|UNRESOLVED) ([A-Z_]+) at `([^
-`]+):(\d+)`$/);
+      const match = lines[i].match(/^(\d+)\. (CONFIRMED|PARTIAL|UNRESOLVED) ([A-Z_]+) at `([^\n`]+):(\d+)`$/);
       if (!match) continue;
       const symbols = (lines[i + 1] || '').match(/^\s+- `(.+)` → `(.+)`$/);
       if (!symbols) return { mode: 'raw', raw: text };
