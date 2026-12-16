@@ -46,7 +46,7 @@
         hops.length === 0 || !questions.length || hops.some((hop,i) => hop.index !== i+1)) {
       return { mode: 'raw', raw: text };
     }
-    // The displayed component stages are ONLY the evidence files seen in
+    const weakest = hops.some(h => h.status === 'UNRESOLVED') ? 'UNRESOLVED'\n      : hops.some(h => h.status === 'PARTIAL') ? 'PARTIAL' : 'CONFIRMED';\n    if (weakest !== status || !provenance.startsWith('NOT ESTABLISHED')) {\n      return { mode: 'raw', raw: text };\n    }\n    // The displayed component stages are ONLY the evidence files seen in
     // sequence. Never append an unobserved business component.
     const stages = [];
     for (const hop of hops) {
