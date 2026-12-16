@@ -107,7 +107,7 @@
     head.append(title, el('span', 'pill', 'Scenario matched'));
     structured.append(head);
     const cards = el('div', 'summary-cards');
-    const card1 = el('div', 'summary-card'); card1.append(el('span', '', 'Downstream code path'), el('strong', '', data.hops.length + ' verified steps'), el('div', 'explanation', data.status === 'CONFIRMED' ? 'Linked from the orchestrator variable' : 'Some downstream steps require review'));
+    const card1 = el('div', 'summary-card'); card1.append(el('span', '', 'Downstream code path'), el('strong', '', data.hops.length + ' traced steps'), el('div', 'explanation', data.status === 'CONFIRMED' ? 'Linked from the orchestrator variable' : 'Some downstream steps require review'));
     const card2 = el('div', 'summary-card'); card2.append(el('span', '', 'Original request field'), el('strong', '', 'Not verified'), el('div', 'explanation', 'The upstream link to PaymentRequest is incomplete (' + (data.provenance.includes('PARTIAL_UPSTREAM') ? 'partial evidence' : 'source not established') + ').'));
     cards.append(card1, card2); structured.append(cards);
     structured.append(el('p', 'explanation', 'Areas to review (scenario context): ' + data.affected));
