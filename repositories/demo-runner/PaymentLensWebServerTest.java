@@ -45,6 +45,14 @@ public final class PaymentLensWebServerTest {
             check(unknown.body().contains("Exploratory analysis"), "must not claim supported finding");
             check(unknown.body().contains("Candidate evidence paths"), "missing path section");
 
+            // In CI there are no AI credentials and the AI feature must fail closed.
+            var aiDisabled = client.send(
+                HttpRequest.newBuilder(URI.create(root + "/api/ai-explain"))
+                    .POST(HttpRequest.BodyPublishers.ofString("Investigate cityCode")).build(),
+                HttpResponse.BodyHandlers.ofString());
+            check(aiDisabled.statusCode() == 503, "AI should be off by default");
+            check(!aiDisabled.body().contains("sk-"), "secret exposed");
+
             var empty = post(client, root, " ");
             check(empty.statusCode() == 400, "empty input accepted");
             var large = post(client, root, "x".repeat(8_193));
