@@ -133,12 +133,21 @@
       const text = await response.text();
       result.hidden = false;
       document.getElementById('resultTitle').textContent = response.ok ? 'Evidence report' : 'Analysis error';
-      render(text);
-      status.textContent = response.ok ? 'Analysis complete · Source-backed result' : 'Request unsuccessful';
-    } catch (error) {
+      try {
+        render(text);
+        status.textContent = response.ok ? 'Analysis complete · Source-backed result' : 'Request unsuccessful';
+      } catch (renderError) {
+        console.error('PaymentLens report rendering failed:', renderError);
+        structured.replaceChildren();
+        report.hidden = false;
+        report.textContent = text;
+        status.textContent = 'Report received, but summary display failed. Showing original evidence.';
+      }
+    } catch (networkError) {
+      console.error('PaymentLens network request failed:', networkError);
       result.hidden = false;
       structured.replaceChildren(); report.hidden = false;
-      report.textContent = 'The local Java server is unreachable. Check that it is running.';
+      report.textContent = 'Could not connect to the local analysis endpoint. Check the server and browser console.';
       status.textContent = 'Connection error';
     } finally { button.disabled = false; }
   });

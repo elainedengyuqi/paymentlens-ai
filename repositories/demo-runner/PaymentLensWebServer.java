@@ -110,7 +110,7 @@ public final class PaymentLensWebServer {
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         exchange.getResponseHeaders().set("Content-Security-Policy",
-            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'");
+            "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'");
         exchange.sendResponseHeaders(code, bytes.length);
         try (var output = exchange.getResponseBody()) {
             output.write(bytes);
