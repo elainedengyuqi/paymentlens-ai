@@ -21,6 +21,13 @@ public final class PaymentLensWebServerTest {
             check(page.statusCode() == 200 && page.body().contains("PaymentLens AI"), "homepage");
             check(page.body().contains("id=\"requirement\""), "input missing");
 
+            var script = client.send(HttpRequest.newBuilder(URI.create(root + "/report.js")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            check(script.statusCode() == 200, "report script route");
+            check(script.body().contains("PaymentLensReport"), "report formatter missing");
+            check(script.headers().firstValue("Content-Type").orElse("").contains("application/javascript"),
+                "incorrect JS content type");
+
             var health = client.send(HttpRequest.newBuilder(URI.create(root + "/health")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
             check(health.statusCode() == 200 && "ready".equals(health.body()), "health");
@@ -47,7 +54,7 @@ public final class PaymentLensWebServerTest {
                 HttpResponse.BodyHandlers.ofString());
             check(missing.statusCode() == 404, "unexpected route");
 
-            System.out.println("PASS local web UI homepage and health");
+            System.out.println("PASS local web UI homepage, report formatter and health");
             System.out.println("PASS supported requirement returns evidence-backed finding");
             System.out.println("PASS other requirement returns exploratory candidates only");
             System.out.println("PASS empty, oversized, unsupported method and missing route rejected");
