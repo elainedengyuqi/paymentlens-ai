@@ -53,7 +53,7 @@ For the full automated regression suite, see `.github/workflows/java-tests.yml`.
 
 - API contract/schema evidence and metadata lookup/mapping evidence.
 - Generalizable natural-language BA requirement understanding and automatically justified impact findings beyond the one explicit deterministic scenario. Lexical retrieval and seed-based evidence path discovery are implemented, but semantic retrieval, meaningful business sink selection, and arbitrary impact findings are not.
-- LLM-assisted interpretation with citations and human review.
+- Production-grade LLM interpretation and evaluated citation semantics; an **optional experimental** API explanation workflow is available, but has not been validated against a live model or independently verified for semantic accuracy.
 - Hosted service, deployment, authentication and multi-user support. A **local-only Java HTTP demo** is now provided, but FastAPI or a production API is not implemented.
 
 ## Current limitations
@@ -110,3 +110,28 @@ The local browser UI now presents supported VN name-validation reports as a BA-o
 The browser parser in `web/report.js` is deliberately presentation-only. It does not infer technical links or rewrite confidence levels. If the Java report changes shape, contains inconsistent hop status, or asserts established API-source provenance, it shows the original text instead of a potentially misleading summary. Other requirements continue to display exploratory code evidence rather than a confirmed impact finding.
 
 Run `node web/report.test.js` to test report parsing and fallback behavior. Java HTTP integration tests also validate that the local server serves the formatter.
+
+## Optional AI interpretation MVP (Phase 7, experimental)
+
+The local UI now has two **separate** user actions:
+
+1. **Analyze code evidence** runs the existing local Java static analyzers and returns the evidence report. No external API is called.
+2. **Ask AI to interpret evidence** is an explicit, user-initiated call using the OpenAI Responses API. The server sends the user requirement and up to 12 compact, lexically retrieved Java evidence records (type, file/line, code labels), **not the whole repository**. The request sets `store:false`. It does not automatically edit or run code. This is experimental model-assisted explanation, **not a verified business impact** or full autonomous agent.
+
+**AI is OFF by default.** To opt in for fictional or authorized source data only, set the following variables in a private terminal (never commit your key to git):
+
+```bash
+export PAYMENTLENS_LLM_ENABLED=true
+export OPENAI_MODEL=gpt-6-luna
+# In your own terminal, securely set OPENAI_API_KEY to an API key from your OpenAI API account.
+# Do not paste the value into a chat, screenshot, README, commit or repo.
+java --add-modules jdk.compiler,jdk.httpserver -cp out com.paymentlens.demo.PaymentLensWebServer
+```
+
+The API key is read only on the Java server; it is never sent to the browser. The application does not manage API billing. ChatGPT subscriptions do not include API usage; API usage may incur separate charges. An API key and network connectivity are needed to exercise the real model end-to-end. CI tests use a fake model and do not call OpenAI.
+
+**Evidence guardrails:** The prompt treats the request and code as untrusted input, and asks for a constrained line format: requirement summary; interpretations tied to E1..E12 code anchors; explicitly unverified risk hypotheses; and human review questions. Java rejects unknown evidence IDs, extra lines and incomplete output; successful citations verify only that the source record exists. They **do not** prove that the model interpretation is accurate. Human review remains mandatory, and the system never promotes the AI text to `CONFIRMED` dataflow or business impact.
+
+If the API is disabled, returns an error, or produces an invalid response, the original local evidence analysis remains available. Avoid sending confidential banking/customer data, credentials, company-private source code, or regulated information to an external model without authorization. This tool uses fictional demo data and does not implement enterprise data governance, redaction, authentication or independent fact verification.
+
+Technical implementation: `LlmEvidenceAssistant` uses the Responses API with `store:false`, a bounded request, fixed model name from `OPENAI_MODEL`, timeout and strict evidence-ID parsing. `SimpleJson` is a small dependency-free JSON reader for the API response; `LlmEvidenceAssistantTest` covers the parsing and validation offline. This first stage **does not yet use an LLM to choose retrieval search terms**; lexical retrieval is still deterministic and can miss related files. Future phases can add schema-guided requirement decomposition, evidence-aware retrieval and adversarial evaluations.
