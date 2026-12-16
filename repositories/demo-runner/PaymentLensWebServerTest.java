@@ -53,6 +53,15 @@ public final class PaymentLensWebServerTest {
             check(aiDisabled.statusCode() == 503, "AI should be off by default");
             check(!aiDisabled.body().contains("sk-"), "secret exposed");
 
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Model endpoint HTTP 401"))
+                .contains("API credentials"), "401 diagnostic");
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Model endpoint HTTP 429"))
+                .contains("quota"), "429 diagnostic");
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
+                .contains("formatting"), "model output diagnostic");
+            check(!PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
+                .contains("sk-test-secret"), "diagnostic leaked secrets");
+
             var empty = post(client, root, " ");
             check(empty.statusCode() == 400, "empty input accepted");
             var large = post(client, root, "x".repeat(8_193));

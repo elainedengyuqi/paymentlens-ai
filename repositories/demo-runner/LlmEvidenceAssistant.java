@@ -128,7 +128,7 @@ public final class LlmEvidenceAssistant {
         }
         public String complete(String instructions,String input) throws IOException,InterruptedException {
             String body="{\"model\":"+SimpleJson.quote(model)+",\"store\":false,"
-                +"\"max_output_tokens\":1200,\"instructions\":"+SimpleJson.quote(instructions)
+                +"\"max_output_tokens\":2400,\"instructions\":"+SimpleJson.quote(instructions)
                 +",\"input\":"+SimpleJson.quote(input)+"}";
             HttpRequest req=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                 .timeout(Duration.ofSeconds(45)).header("Authorization","Bearer "+key)
