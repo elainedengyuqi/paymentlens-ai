@@ -44,16 +44,19 @@
 <header><div class="logo">Payment<span>Lens</span> AI</div><div class="tag">Local Java MVP · Evidence-first</div></header>
 <main>
   <h1>Understand payment change impacts with code evidence.</h1>
-  <p class="sub">Enter a business requirement. PaymentLens analyzes the fictional Java payment repositories and separates a supported impact finding from exploratory code candidates. Nothing is sent to a third-party AI service.</p>
+  <p class="sub">Enter a business requirement. PaymentLens analyzes the fictional Java payment repositories and separates a supported impact finding from exploratory code candidates. Code-only analysis remains local; optional AI interpretation sends a small evidence sample to OpenAI only with your consent.</p>
   <section class="panel">
     <label for="requirement">Payment requirement</label>
     <textarea id="requirement" maxlength="8000" placeholder="Describe a payment API or name validation change...">We are introducing VN IBFT Name Validation. Identify impacted components and risks.</textarea>
     <div class="actions">
-      <button type="button" id="analyze">Analyze requirement</button>
+      <button type="button" id="analyze">Analyze code evidence</button>
+      <button type="button" id="ai" class="example">Ask AI to interpret evidence</button>
       <button type="button" class="example" id="known">VN name validation</button>
       <button type="button" class="example" id="explore">Explore cityCode</button>
       <span id="status" class="small" role="status" aria-live="polite">Uses live local Java analyzer evidence</span>
     </div>
+    <p class="small">AI is optional and off by default. Clicking the AI button (when enabled on the server) sends your requirement and up to 12 short code evidence records to OpenAI. Do not enter confidential or production banking data. AI explanations are unverified and may be incorrect.</p>
+    <section id="aiResult" class="result" hidden><h2>AI interpretation · requires human review</h2><pre id="aiReport" class="report"></pre></section>
     <section id="result" class="result" hidden aria-live="polite">
       <h2 id="resultTitle">Analysis report</h2>
       <div id="structured"></div>
@@ -65,13 +68,16 @@
     <div><b>Confidence preserved</b><p>Partial and unresolved provenance cannot be promoted to a confirmed source.</p></div>
     <div><b>Candidate, not conclusion</b><p>Unknown business scenarios receive exploratory evidence, not a fabricated impact assessment.</p></div>
   </div>
-  <footer>Portfolio prototype · Fictional VN IBFT workflow · No production banking systems, live NAPAS integration, LLM or external network calls. Run locally on 127.0.0.1.</footer>
+  <footer>Portfolio prototype · Fictional VN IBFT workflow · No production banking systems or live NAPAS integration. External AI calls are optional and explicitly enabled. Run locally on 127.0.0.1.</footer>
 </main>
 <script src="/report.js"></script>
 <script>
 (() => {
   const textarea = document.getElementById('requirement');
   const button = document.getElementById('analyze');
+  const aiButton = document.getElementById('ai');
+  const aiResult = document.getElementById('aiResult');
+  const aiReport = document.getElementById('aiReport');
   const result = document.getElementById('result');
   const report = document.getElementById('report');
   const structured = document.getElementById('structured');
@@ -120,6 +126,25 @@
   document.getElementById('explore').addEventListener('click', () => {
     textarea.value = 'Trace cityCode dependency in payment processing';
     textarea.focus();
+  });
+  aiButton.addEventListener('click', async () => {
+    const value = textarea.value.trim();
+    if (!value) { status.textContent = 'Enter a requirement first.'; return; }
+    if (value.length > 4000) { status.textContent = 'AI requests are limited to 4000 characters.'; return; }
+    if (!window.confirm('This will send your requirement and up to 12 short code evidence records to OpenAI. Continue only with fictional or authorized data?')) return;
+    aiButton.disabled = true;
+    aiResult.hidden = false;
+    aiReport.textContent = 'Requesting AI interpretation...';
+    try {
+      const response = await fetch('/api/ai-explain', {
+        method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: value
+      });
+      aiReport.textContent = await response.text();
+      status.textContent = response.ok ? 'AI interpretation received · verify all claims' : 'AI interpretation unavailable';
+    } catch (error) {
+      aiReport.textContent = 'Unable to reach the local AI endpoint.';
+      status.textContent = 'AI connection error';
+    } finally { aiButton.disabled = false; }
   });
   button.addEventListener('click', async () => {
     const value = textarea.value.trim();
