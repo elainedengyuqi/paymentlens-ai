@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Local-only UI. Runs existing Java analysis against the fictional demo
- * repositories. This is not a hosted application, multi-tenant service or LLM.
+ * repositories. Optional LLM interpretation requires explicit opt-in and a key.\n * This is not a hosted or multi-tenant service.
  */
 public final class PaymentLensWebServer {
     private static final int MAX_INPUT_BYTES = 8_192;
@@ -63,6 +63,45 @@ public final class PaymentLensWebServer {
                 return;
             }
             send(exchange, 200, "text/plain", "ready");
+        });
+        server.createContext("/api/ai-explain", exchange -> {
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                send(exchange, 405, "text/plain", "Method not allowed");
+                return;
+            }
+            // This endpoint is opt-in; a browser click alone never enables transmission.
+            if (!"true".equalsIgnoreCase(System.getenv("PAYMENTLENS_LLM_ENABLED"))
+                    || System.getenv("OPENAI_API_KEY") == null
+                    || System.getenv("OPENAI_API_KEY").isBlank()) {
+                send(exchange, 503, "text/plain",
+                    "AI interpretation is disabled. Configure the server explicitly before use.");
+                return;
+            }
+            byte[] data = exchange.getRequestBody().readNBytes(MAX_INPUT_BYTES + 1);
+            if (data.length > MAX_INPUT_BYTES) {
+                send(exchange, 413, "text/plain", "Requirement exceeds 8192 bytes.");
+                return;
+            }
+            String requirement = new String(data, StandardCharsets.UTF_8).trim();
+            if (requirement.isBlank() || requirement.length() > 4000) {
+                send(exchange, 400, "text/plain", "Enter a requirement of at most 4000 characters.");
+                return;
+            }
+            try {
+                var retrieval = RequirementEvidenceRetriever.retrieve(requirement, facts, graph, 20);
+                String model = System.getenv().getOrDefault("OPENAI_MODEL", "gpt-6-luna");
+                var client = new LlmEvidenceAssistant.OpenAiResponsesClient(
+                    System.getenv("OPENAI_API_KEY"), model);
+                String report = LlmEvidenceAssistant.explain(requirement, retrieval, client);
+                send(exchange, 200, "text/plain", report);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                send(exchange, 503, "text/plain", "AI request interrupted.");
+            } catch (IOException | IllegalArgumentException exception) {
+                // Never log full prompts, model output, Authorization headers or secrets.
+                send(exchange, 502, "text/plain",
+                    "AI interpretation unavailable. Review the local configuration or try the code-only analysis.");
+            }
         });
         server.createContext("/api/analyze", exchange -> {
             if (!"POST".equals(exchange.getRequestMethod())) {
