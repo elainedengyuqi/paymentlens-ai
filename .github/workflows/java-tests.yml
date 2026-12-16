@@ -56,3 +56,5 @@ jobs:
         run: java --add-modules jdk.compiler,jdk.httpserver -cp out com.paymentlens.demo.PaymentLensWebServerTest
       - name: Test browser report presentation parser
         run: node web/report.test.js
+      - name: Verify browser UI wiring
+        run: node web/ui.test.js
