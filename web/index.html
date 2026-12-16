@@ -27,7 +27,7 @@
     button:disabled {opacity:.6;cursor:wait;}
     .example {background:#edf3fa;color:#274d7c;}
     .small {color:#748297;font-size:12px;}
-    .result {margin-top:22px;}
+    .result {margin-top:22px;}\n    .summary-head {display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap;}\n    .eyebrow {color:#627895;text-transform:uppercase;letter-spacing:.09em;font-size:11px;font-weight:750;}\n    .finding-title {font-size:22px;letter-spacing:-.025em;margin:6px 0 15px;}\n    .pill {display:inline-block;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:750;background:#e6f6ec;color:#147c45;}\n    .pill.partial {background:#fff3d7;color:#876309;}\n    .summary-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0;}\n    .summary-card {border:1px solid #dae3ef;border-radius:12px;padding:17px;background:#f9fbfe;}\n    .summary-card span {font-size:12px;color:#65788e;display:block;margin-bottom:7px;}\n    .summary-card strong {font-size:21px;}\n    .section-title {font-size:15px;font-weight:750;margin:24px 0 10px;}\n    .flow-stage {border:1px solid #dbe5ef;background:#f9fbff;border-radius:10px;padding:12px 15px;font-weight:650;font-size:14px;}\n    .flow-arrow {padding:3px 16px;color:#8da0b7;font-size:19px;}\n    .hypothesis {border-left:3px solid #df9a3f;background:#fffaf2;padding:15px;line-height:1.65;border-radius:4px;font-size:14px;}\n    .explanation {font-size:12px;color:#64748b;line-height:1.65;}\n    .questions {line-height:1.6;padding-left:21px;font-size:14px;}\n    .questions li {margin-bottom:10px;}\n    details {margin-top:18px;border-top:1px solid #e5ebf3;padding-top:17px;}\n    summary {cursor:pointer;font-size:14px;font-weight:720;}\n    .hop {border:1px solid #e2eaf2;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere;}\n    .hop b {font-size:12px;} .hop code {font-size:12px;color:#435671;display:block;margin-top:8px;overflow-wrap:anywhere;}
     .result h2 {font-size:18px;margin:0 0 12px;}
     .report {white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e2e9f2;background:#f8fafc;
       padding:19px;border-radius:10px;font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;
@@ -37,7 +37,7 @@
     .legend b {font-size:13px;}
     .legend p {font-size:12px;color:#60748a;line-height:1.6;margin:6px 0 0;}
     footer {color:#77879a;font-size:12px;margin-top:24px;line-height:1.7;}
-    @media (max-width:580px) {header {padding:18px 20px;} .panel {padding:17px;} main{margin-top:34px;} }
+    @media (max-width:580px) {header {padding:18px 20px;} .panel {padding:17px;} main{margin-top:34px;} .summary-cards{grid-template-columns:1fr;} }
   </style>
 </head>
 <body>
@@ -56,7 +56,8 @@
     </div>
     <section id="result" class="result" hidden aria-live="polite">
       <h2 id="resultTitle">Analysis report</h2>
-      <pre id="report" class="report"></pre>
+      <div id="structured"></div>
+      <pre id="report" class="report" hidden></pre>
     </section>
   </section>
   <div class="legend">
@@ -66,12 +67,51 @@
   </div>
   <footer>Portfolio prototype · Fictional VN IBFT workflow · No production banking systems, live NAPAS integration, LLM or external network calls. Run locally on 127.0.0.1.</footer>
 </main>
+<script src="/report.js"></script>
 <script>
 (() => {
   const textarea = document.getElementById('requirement');
   const button = document.getElementById('analyze');
   const result = document.getElementById('result');
   const report = document.getElementById('report');
+  const structured = document.getElementById('structured');
+  const el = (tag, cls, content) => { const node = document.createElement(tag); if (cls) node.className = cls; if (content !== undefined) node.textContent = String(content); return node; };
+  function render(text) {
+    const data = window.PaymentLensReport.parse(text);
+    structured.replaceChildren();
+    report.hidden = true;
+    if (data.mode !== 'supported') {
+      structured.append(el('p', 'explanation', data.mode === 'exploratory' ? 'Exploratory code evidence only — no validated business impact finding.' : 'Report format not recognized; showing original evidence.'));
+      report.textContent = text; report.hidden = false; return;
+    }
+    const head = el('div', 'summary-head');
+    const title = el('div'); title.append(el('div', 'eyebrow', 'Evidence-backed · VN demo'), el('h3', 'finding-title', data.title));
+    head.append(title, el('span', 'pill', 'Supported scenario'));
+    structured.append(head);
+    const cards = el('div', 'summary-cards');
+    const card1 = el('div', 'summary-card'); card1.append(el('span', '', 'Downstream evidence'), el('strong', '', data.hops.length + ' linked hops'), el('div', 'explanation', data.status + ' from named local start'));
+    const card2 = el('div', 'summary-card'); card2.append(el('span', '', 'Original API field provenance'), el('strong', '', 'NOT ESTABLISHED'), el('div', 'explanation', data.provenance));
+    cards.append(card1, card2); structured.append(cards);
+    structured.append(el('p', 'explanation', 'Affected component (analyst context): ' + data.affected));
+    structured.append(el('h4', 'section-title', 'Components in the evidenced path'));
+    for (const [i, stage] of data.stages.entries()) {
+      if (i) structured.append(el('div', 'flow-arrow', '↓'));
+      structured.append(el('div', 'flow-stage', stage));
+    }
+    structured.append(el('p', 'explanation', 'Stages are grouped by source file location; this is not an end-to-end request-origin proof.'));
+    structured.append(el('h4', 'section-title', 'Potential impact · analyst hypothesis'));
+    structured.append(el('div', 'hypothesis', data.risk));
+    structured.append(el('h4', 'section-title', 'Questions to validate'));
+    const questions = el('ul', 'questions'); for (const q of data.questions) questions.append(el('li', '', q)); structured.append(questions);
+    const details = el('details'); details.append(el('summary', '', 'View original source evidence (' + data.hops.length + ' hops)'));
+    details.append(el('p', 'explanation', 'Every hop below comes from the original Java report. Evidence statuses are not rewritten.'));
+    for (const h of data.hops) {
+      const item = el('div', 'hop'); item.append(el('b', '', h.index + '. ' + h.status + ' ' + h.kind), el('code', '', h.file + ':' + h.line), el('code', '', h.origin + ' → ' + h.destination)); details.append(item);
+    }
+    const upstream = el('details'); upstream.append(el('summary', '', 'Incoming / partial provenance evidence'), el('pre', 'report', data.incoming)); details.append(upstream);
+    const raw = el('details'); raw.append(el('summary', '', 'View full raw Markdown report'), el('pre', 'report', data.raw)); details.append(raw);
+    structured.append(details);
+  }
   const status = document.getElementById('status');
   document.getElementById('known').addEventListener('click', () => {
     textarea.value = 'We are introducing VN IBFT Name Validation. Identify impacted components and risks.';
@@ -93,10 +133,11 @@
       const text = await response.text();
       result.hidden = false;
       document.getElementById('resultTitle').textContent = response.ok ? 'Evidence report' : 'Analysis error';
-      report.textContent = text;
+      render(text);
       status.textContent = response.ok ? 'Analysis complete · Source-backed result' : 'Request unsuccessful';
     } catch (error) {
       result.hidden = false;
+      structured.replaceChildren(); report.hidden = false;
       report.textContent = 'The local Java server is unreachable. Check that it is running.';
       status.textContent = 'Connection error';
     } finally { button.disabled = false; }

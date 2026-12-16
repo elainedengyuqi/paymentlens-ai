@@ -21,6 +21,7 @@ import java.util.List;
 public final class PaymentLensWebServer {
     private static final int MAX_INPUT_BYTES = 8_192;
     private static final Path HTML = Path.of("web", "index.html");
+    private static final Path REPORT_JS = Path.of("web", "report.js");
 
     private PaymentLensWebServer() {}
 
@@ -34,7 +35,7 @@ public final class PaymentLensWebServer {
 
     /** Package-visible for local HTTP integration tests. */
     static HttpServer createServer(int port) throws IOException {
-        if (!Files.isRegularFile(HTML)) {
+        if (!Files.isRegularFile(HTML) || !Files.isRegularFile(REPORT_JS)) {
             throw new IOException("Missing web/index.html. Run from the repository root.");
         }
         // Analyze once per server start; requests never alter or execute repository code.
@@ -47,11 +48,14 @@ public final class PaymentLensWebServer {
                 send(exchange, 405, "text/plain", "Method not allowed");
                 return;
             }
-            if (!"/".equals(exchange.getRequestURI().getPath())) {
+            String path = exchange.getRequestURI().getPath();
+            if ("/report.js".equals(path)) {
+                send(exchange, 200, "application/javascript", Files.readString(REPORT_JS, StandardCharsets.UTF_8));
+            } else if ("/".equals(path)) {
+                send(exchange, 200, "text/html", Files.readString(HTML, StandardCharsets.UTF_8));
+            } else {
                 send(exchange, 404, "text/plain", "Not found");
-                return;
             }
-            send(exchange, 200, "text/html", Files.readString(HTML, StandardCharsets.UTF_8));
         });
         server.createContext("/health", exchange -> {
             if (!"GET".equals(exchange.getRequestMethod())) {
