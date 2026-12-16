@@ -27,6 +27,9 @@ public final class PaymentLensWebServerTest {
             check(script.body().contains("PaymentLensReport"), "report formatter missing");
             check(script.headers().firstValue("Content-Type").orElse("").contains("application/javascript"),
                 "incorrect JS content type");
+            String csp = page.headers().firstValue("Content-Security-Policy").orElse("");
+            check(csp.contains("script-src 'self' 'unsafe-inline'"),
+                "CSP must permit same-origin /report.js script");
 
             var health = client.send(HttpRequest.newBuilder(URI.create(root + "/health")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
