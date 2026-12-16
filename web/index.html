@@ -110,14 +110,14 @@
     const card1 = el('div', 'summary-card'); card1.append(el('span', '', 'Downstream code path'), el('strong', '', data.hops.length + ' traced steps'), el('div', 'explanation', data.status === 'CONFIRMED' ? 'Linked from the orchestrator variable' : 'Some downstream steps require review'));
     const card2 = el('div', 'summary-card'); card2.append(el('span', '', 'Original request field'), el('strong', '', 'Not verified'), el('div', 'explanation', 'The upstream link to PaymentRequest is incomplete (' + (data.provenance.includes('PARTIAL_UPSTREAM') ? 'partial evidence' : 'source not established') + ').'));
     cards.append(card1, card2); structured.append(cards);
-    structured.append(el('p', 'explanation', 'Areas to review (scenario context): ' + data.affected));
+    structured.append(el('p', 'explanation', 'Systems to review (scenario-based, not confirmed impacts): ' + data.affected));
     structured.append(el('h4', 'section-title', 'Where the value flows'));
     for (const [i, stage] of data.stages.entries()) {
       if (i) structured.append(el('div', 'flow-arrow', '↓'));
       structured.append(el('div', 'flow-stage', ({ 'payment-orchestrator': 'Payment Orchestrator', 'scpay-core': 'SCPAY Core', 'client-management': 'Client Management' })[stage] || stage));
     }
-    structured.append(el('p', 'explanation', 'Based on the five traced code steps. The original request-field source has not been verified.'));
-    structured.append(el('h4', 'section-title', 'Potential issue to investigate'));
+    structured.append(el('p', 'explanation', 'Based on ' + data.hops.length + ' traced code steps. The original request-field source has not been verified.'));
+    structured.append(el('h4', 'section-title', 'Potential issue · needs validation'));
     structured.append(el('div', 'hypothesis', data.risk.replace(/^Analyst hypothesis:\s*/i, '')));
     structured.append(el('h4', 'section-title', 'What to confirm next'));
     const questions = el('ul', 'questions'); for (const q of data.questions) questions.append(el('li', '', q)); structured.append(questions);
