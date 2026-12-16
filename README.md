@@ -135,3 +135,22 @@ The API key is read only on the Java server; it is never sent to the browser. Th
 If the API is disabled, returns an error, or produces an invalid response, the original local evidence analysis remains available. Avoid sending confidential banking/customer data, credentials, company-private source code, or regulated information to an external model without authorization. This tool uses fictional demo data and does not implement enterprise data governance, redaction, authentication or independent fact verification.
 
 Technical implementation: `LlmEvidenceAssistant` uses the Responses API with `store:false`, a bounded request, fixed model name from `OPENAI_MODEL`, timeout and strict evidence-ID parsing. `SimpleJson` is a small dependency-free JSON reader for the API response; `LlmEvidenceAssistantTest` covers the parsing and validation offline. This first stage **does not yet use an LLM to choose retrieval search terms**; lexical retrieval is still deterministic and can miss related files. Future phases can add schema-guided requirement decomposition, evidence-aware retrieval and adversarial evaluations.
+
+## Feature-seeded prerequisite exploration (first read-only slice)
+
+The new `FeaturePrerequisiteCli` starts from **lexical story-to-code candidates**, then inspects a bounded neighborhood of **resolved, in-source Java method calls** in both directions. It lists actual local parameter origins and argument bindings as *inputs worth investigating*, including inputs not explicitly named in the story. It does **not** establish feature-specific runtime applicability or prove a missing prerequisite. There is no new LLM agent or comprehensive repository search yet.
+
+Run from the repository root after compiling:
+
+```bash
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeaturePrerequisiteCli \
+  "Introduce beneficiary name validation for VN IBFT payments"
+
+# Analyze a separate, authorized Java source directory:
+java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeaturePrerequisiteCli \
+  --root ../java-inventory-manager "Investigate low stock alerts"
+```
+
+The VN input deliberately does not mention `city` or `cityCode`. The first validation goal is to **surface source-backed candidate inputs**, not to automatically call any one of them a blocker. The report records evidence file/line and explicitly labels unknown upstream provenance, dynamic routing, and unavailable repositories as limits. Traversal uses a maximum of 8 seed methods, 5 edges, 80 examined methods, and 30 output inputs. The existing VN-specific validated impact finding is unchanged.
+
+**Next slices:** verify actual feature applicability from routing/configuration evidence; investigate upstream provenance and failed prerequisite conditions; add fact-to-claim validation and explicit repository-access coverage. Compare against a general coding agent and include negative cases before claiming improved gap detection.
