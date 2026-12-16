@@ -98,9 +98,9 @@ public final class PaymentLensWebServer {
                 Thread.currentThread().interrupt();
                 send(exchange, 503, "text/plain", "AI request interrupted.");
             } catch (IOException | IllegalArgumentException exception) {
-                // Never log full prompts, model output, Authorization headers or secrets.
-                send(exchange, 502, "text/plain",
-                    "AI interpretation unavailable. Review the local configuration or try the code-only analysis.");
+                // Only whitelisted diagnostic categories; never reflect raw API text,
+                // user prompts, secrets or a model-generated response to the browser.
+                send(exchange, 502, "text/plain", aiFailureMessage(exception));
             }
         });
         server.createContext("/api/analyze", exchange -> {
@@ -140,6 +140,27 @@ public final class PaymentLensWebServer {
             }
         });
         return server;
+    }
+
+    static String aiFailureMessage(Exception error) {
+        String reason = error.getMessage() == null ? "" : error.getMessage();
+        if (reason.equals("Model endpoint HTTP 401") || reason.equals("Model endpoint HTTP 403"))
+            return "OpenAI rejected the API credentials or project permissions (HTTP 401/403). Verify the API key and project access.";
+        if (reason.equals("Model endpoint HTTP 429"))
+            return "OpenAI rate limit or API quota reached (HTTP 429). Check API billing, quota and rate limits.";
+        if (reason.equals("Model endpoint HTTP 400"))
+            return "OpenAI rejected the request (HTTP 400). Check the configured model name and its supported request parameters.";
+        if (reason.equals("Model endpoint HTTP 404"))
+            return "OpenAI model or endpoint not found (HTTP 404). Check OPENAI_MODEL access.";
+        if (reason.startsWith("Model endpoint HTTP "))
+            return "OpenAI API request failed (" + reason + "). Check API status and project settings.";
+        if (reason.equals("Incomplete model response") || reason.equals("Missing output_text"))
+            return "OpenAI did not return a completed text answer. The response may have hit the output-token limit.";
+        if (error instanceof IOException && (reason.contains("model") || reason.contains("answer") || reason.contains("evidence ID")))
+            return "OpenAI responded, but the answer failed PaymentLens formatting or evidence-ID validation. No impact report was generated.";
+        if (error instanceof IllegalArgumentException)
+            return "Local AI configuration or input is invalid. Check OPENAI_MODEL and requirement length.";
+        return "Could not complete the OpenAI request. Check network access, API configuration and server logs.";
     }
 
     private static void send(HttpExchange exchange, int code, String mime, String body)
