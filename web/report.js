@@ -26,11 +26,14 @@
     const incoming = extract('### Incoming evidence at the start boundary', '### Potential impact');
     const risk = extract('### Potential impact — analyst hypothesis (not code-confirmed)', '### Open questions');
     const questions = extract('### Open questions — human confirmation required', null)
-      .split('\n').filter(line => /^- /.test(line)).map(line => line.slice(2).trim());
-    const lines = evidence.split('\n');
+      .split('
+').filter(line => /^- /.test(line)).map(line => line.slice(2).trim());
+    const lines = evidence.split('
+');
     const hops = [];
     for (let i = 0; i < lines.length; i++) {
-      const match = lines[i].match(/^(\d+)\. (CONFIRMED|PARTIAL|UNRESOLVED) ([A-Z_]+) at `([^\n`]+):(\d+)`$/);
+      const match = lines[i].match(/^(\d+)\. (CONFIRMED|PARTIAL|UNRESOLVED) ([A-Z_]+) at `([^
+`]+):(\d+)`$/);
       if (!match) continue;
       const symbols = (lines[i + 1] || '').match(/^\s+- `(.+)` → `(.+)`$/);
       if (!symbols) return { mode: 'raw', raw: text };
@@ -46,7 +49,12 @@
         hops.length === 0 || !questions.length || hops.some((hop,i) => hop.index !== i+1)) {
       return { mode: 'raw', raw: text };
     }
-    const weakest = hops.some(h => h.status === 'UNRESOLVED') ? 'UNRESOLVED'\n      : hops.some(h => h.status === 'PARTIAL') ? 'PARTIAL' : 'CONFIRMED';\n    if (weakest !== status || !provenance.startsWith('NOT ESTABLISHED')) {\n      return { mode: 'raw', raw: text };\n    }\n    // The displayed component stages are ONLY the evidence files seen in
+    const weakest = hops.some(h => h.status === 'UNRESOLVED') ? 'UNRESOLVED'
+      : hops.some(h => h.status === 'PARTIAL') ? 'PARTIAL' : 'CONFIRMED';
+    if (weakest !== status || !provenance.startsWith('NOT ESTABLISHED')) {
+      return { mode: 'raw', raw: text };
+    }
+    // The displayed component stages are ONLY the evidence files seen in
     // sequence. Never append an unobserved business component.
     const stages = [];
     for (const hop of hops) {
