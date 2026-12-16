@@ -98,3 +98,15 @@ Then open **http://127.0.0.1:8080/** in your browser. Press Ctrl+C in the termin
 **What the UI really does:** the local Java server analyzes the fictional repository Java files at startup, then accepts a text requirement. The existing explicitly supported VN IBFT name-validation case returns an evidence-backed Impact Finding with predefined analyst risk hypotheses. Other requirements return lexical candidate facts and bounded multi-hop evidence paths, *not* a completed business impact assessment. Results are read-only. There is no LLM, external API, production payment connection, or automated code modification. The page uses the actual Java analyzer, not hardcoded results.
 
 The HTTP server is for local demonstration and testing, **not production deployment**. It includes a basic loopback binding and input byte limit, but no account management, persistence, advanced request rate controls or security review. Run it only on trusted local demo code. The GitHub Actions workflow runs an actual HTTP end-to-end test via `PaymentLensWebServerTest`.
+
+## BA-friendly evidence report presentation
+
+The local browser UI now presents supported VN name-validation reports as a BA-oriented summary:
+- Downstream hop count and path evidence status, **separate** from original API field provenance.
+- Component stages derived only from actual source-file names in the confirmed downstream path.
+- The analyst-authored risk hypothesis and human-validation questions, explicitly labelled.
+- Expandable per-hop source locations, partial incoming evidence, and complete original Markdown.
+
+The browser parser in `web/report.js` is deliberately presentation-only. It does not infer technical links or rewrite confidence levels. If the Java report changes shape, contains inconsistent hop status, or asserts established API-source provenance, it shows the original text instead of a potentially misleading summary. Other requirements continue to display exploratory code evidence rather than a confirmed impact finding.
+
+Run `node web/report.test.js` to test report parsing and fallback behavior. Java HTTP integration tests also validate that the local server serves the formatter.
