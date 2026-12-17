@@ -182,3 +182,49 @@ The CLI now adds **Conditional guard evidence (exploratory)**. The analyzer uses
 This helps distinguish an input merely being passed to a method from **code that checks the input and takes a conditional exit**. For the fictional VN demo, source investigation can show a guard checking the configuration-lookup parameters and returning `Optional.empty()`, as well as a separate preprocessor guard with a method return when the optional result is empty. This stage does **not** prove that a particular feature runtime route exercises those branches, that an input is absent, that the branches form a proven cross-method outcome, or that the software has a defect.
 
 The inspector does not analyze guards nested in lambdas, does not infer full branch semantics, and does not validate production metadata/configuration. If a relevant feature route is not evidenced, applicability remains **UNVERIFIED**. Evidence of real execution or authorization to read downstream services must be supplied separately. This review makes no claim of complete repository coverage.
+
+### Declared market/payment-type route evidence (feature applicability slice)
+
+The **fictional** PaymentOrchestrator now explicitly gates the name-validation
+preprocessor behind a simple source-level predicate:
+`"VN".equals(countryCode) && "IBFT".equals(request.getPaymentType())`.
+The fictional PaymentRequest has
+a `paymentType` field. Existing VN tests set `IBFT`; new negative controls
+cover PH IBFT and VN BATCH, which must not run the VN-specific preprocessor.
+
+The exploratory CLI can inspect a **declared positive route guard** enclosing
+a call to a method already present on a discovered input-flow path. The limited
+AST recognizer accepts **only** conjunctions of literal-string `.equals()`
+checks using a tiny, explicit selector vocabulary (`countryCode`,
+`request.getPaymentType()`, etc). Unknown or complex predicates **do not**
+produce a false applicable/non-applicable verdict. No markets, payment types,
+or hidden input names are hardcoded in the route analyzer.
+
+Example (after compiling):
+
+```bash
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeaturePrerequisiteCli \
+  --market VN --payment-type IBFT \
+  "Introduce beneficiary name validation for VN IBFT payments"
+
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeaturePrerequisiteCli \
+  --market PH --payment-type IBFT \
+  "Introduce beneficiary name validation for PH IBFT payments"
+```
+
+The new **Feature route applicability — declared code guards** section reports
+`MATCHED_DECLARED_ROUTE`, `NOT_MATCHED_DECLARED_ROUTE`, or `UNEVALUATED`
+alongside the actual guard's file, line, predicate, target method, and
+comparison literals. If explicit market/payment-type context is missing, no
+match is claimed merely because a story mentioned a market.
+
+**Interpretation boundary:** a match only establishes that the supplied
+feature selector values satisfy this **specific local source-code predicate**.
+It does not prove real deployment routing, other possible routes, feature
+flags, runtime configuration or upstream provenance. A negative result means
+this guarded branch would not be selected for these inputs; it is **not** a
+claim that the feature has no dependencies across all systems. For genuine
+services, more complex conditional and configuration evidence must be
+supported explicitly and independently verified.

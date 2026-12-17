@@ -6,7 +6,7 @@ import java.util.Arrays;
 /**
  * Read-only first slice of feature-first investigation.
  *
- * Usage: FeaturePrerequisiteCli [--root source-directory] requirement text
+ * Usage: FeaturePrerequisiteCli [--root source-directory] [--market market] [--payment-type type] requirement text
  */
 public final class FeaturePrerequisiteCli {
     private FeaturePrerequisiteCli() {}
@@ -14,12 +14,23 @@ public final class FeaturePrerequisiteCli {
     public static void main(String[] args) {
         int start = 0;
         Path root = Path.of("repositories");
-        if (args.length >= 2 && "--root".equals(args[0])) {
-            root = Path.of(args[1]);
-            start = 2;
+        String market = null;
+        String paymentType = null;
+        while (start < args.length) {
+            if (start + 1 >= args.length) break;
+            if ("--root".equals(args[start])) {
+                root = Path.of(args[start + 1]);
+            } else if ("--market".equals(args[start])) {
+                market = args[start + 1];
+            } else if ("--payment-type".equals(args[start])) {
+                paymentType = args[start + 1];
+            } else {
+                break;
+            }
+            start += 2;
         }
         if (args.length <= start) {
-            System.err.println("Usage: FeaturePrerequisiteCli [--root source-directory] requirement text");
+            System.err.println("Usage: FeaturePrerequisiteCli [--root source-directory] [--market market] [--payment-type type] requirement text");
             System.exit(2);
             return;
         }
@@ -40,5 +51,8 @@ public final class FeaturePrerequisiteCli {
         System.out.println(FeatureFlowContext.toMarkdown(connected));
         var guards = FeatureGuardEvidence.inspect(root, connected);
         System.out.println(FeatureGuardEvidence.toMarkdown(guards));
+        var feature = new FeatureRouteApplicability.FeatureContext(market, paymentType);
+        var routes = FeatureRouteApplicability.inspect(root, connected, feature);
+        System.out.println(FeatureRouteApplicability.toMarkdown(routes, feature));
     }
 }

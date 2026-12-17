@@ -113,6 +113,7 @@ public class PaymentLensRegressionTest {
         PaymentRequest request = new PaymentRequest();
         request.setCountryCode(countryCode);
         request.setCurrencyCode(currencyCode);
+        request.setPaymentType("IBFT");
 
         PaymentRequest.DebtorAgent debtorAgent = new PaymentRequest.DebtorAgent();
         debtorAgent.setCityCode(cityCode);
