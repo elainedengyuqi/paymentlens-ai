@@ -154,3 +154,15 @@ java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeaturePrerequisite
 The VN input deliberately does not mention `city` or `cityCode`. The first validation goal is to **surface source-backed candidate inputs**, not to automatically call any one of them a blocker. The report records evidence file/line and explicitly labels unknown upstream provenance, dynamic routing, and unavailable repositories as limits. Traversal uses a maximum of 8 seed methods, 5 edges, 80 examined methods, and 30 output inputs. The existing VN-specific validated impact finding is unchanged.
 
 **Next slices:** verify actual feature applicability from routing/configuration evidence; investigate upstream provenance and failed prerequisite conditions; add fact-to-claim validation and explicit repository-access coverage. Compare against a general coding agent and include negative cases before claiming improved gap detection.
+
+### Directional call-path review and source anchors
+
+The `FeaturePrerequisiteCli` now appends an **evidence review** to the original raw input-candidate report. It groups repeated evidence by **exact input name**, verifies that the cited source line exists inside the explicitly selected local root, and distinguishes:
+
+- `SEED_METHOD`: the method itself appeared as a lexical search seed;
+- `RESOLVED_FORWARD_CALL_PATH`: a sequence of resolved Java calls connects a search seed to the method;
+- `CONTEXT_NEIGHBORHOOD_ONLY`: discovered via the earlier bidirectional neighborhood but **not** forward-reachable from a seed in this bounded search.
+
+Each reported forward call edge keeps its actual source file and line. This avoids treating an unrelated **sibling caller** of a shared utility as if it were in the feature's forward call chain. Input names are deliberately not guessed to be equivalent (for example, `city` and `cityCode` remain separate names despite their potential data-flow relation).
+
+The review **does not yet validate real feature entry points, market-specific routing, conditional execution, mandatory inputs, source-to-sink provenance, or runtime configuration**. A source-line match checks anchor existence, not semantic truth. Top lexical hits are still capped at 20, forward exploration at 6 hops/200 methods; neither is a completeness percentage. Next: feature entry/applicability evidence, upstream provenance, and grounded prerequisite assessments with negative controls.
