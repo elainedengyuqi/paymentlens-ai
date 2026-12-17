@@ -36,5 +36,7 @@ public final class FeaturePrerequisiteCli {
         System.out.println(FeaturePrerequisiteExplorer.toMarkdown(requirement, result));
         var review = FeatureEvidenceReview.review(root, result, graph);
         System.out.println(FeatureEvidenceReview.toMarkdown(review));
+        var connected = FeatureFlowContext.discover(result, facts);
+        System.out.println(FeatureFlowContext.toMarkdown(connected));
     }
 }
