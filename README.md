@@ -186,22 +186,23 @@ The inspector does not analyze guards nested in lambdas, does not infer full bra
 ### Declared market/payment-type route evidence (feature applicability slice)
 
 The **fictional** PaymentOrchestrator now explicitly gates the name-validation
-preprocessor behind a simple source-level predicate: \`"VN".equals(countryCode)
-&& "IBFT".equals(request.getPaymentType())\`. The fictional PaymentRequest has
-a \`paymentType\` field. Existing VN tests set \`IBFT\`; new negative controls
+preprocessor behind a simple source-level predicate:
+`"VN".equals(countryCode) && "IBFT".equals(request.getPaymentType())`.
+The fictional PaymentRequest has
+a `paymentType` field. Existing VN tests set `IBFT`; new negative controls
 cover PH IBFT and VN BATCH, which must not run the VN-specific preprocessor.
 
 The exploratory CLI can inspect a **declared positive route guard** enclosing
 a call to a method already present on a discovered input-flow path. The limited
-AST recognizer accepts **only** conjunctions of literal-string \`.equals()\`
-checks using a tiny, explicit selector vocabulary (\`countryCode\`,
-\`request.getPaymentType()\`, etc). Unknown or complex predicates **do not**
+AST recognizer accepts **only** conjunctions of literal-string `.equals()`
+checks using a tiny, explicit selector vocabulary (`countryCode`,
+`request.getPaymentType()`, etc). Unknown or complex predicates **do not**
 produce a false applicable/non-applicable verdict. No markets, payment types,
 or hidden input names are hardcoded in the route analyzer.
 
 Example (after compiling):
 
-\`\`\`bash
+```bash
 java --add-modules jdk.compiler -cp out \
   com.paymentlens.demo.FeaturePrerequisiteCli \
   --market VN --payment-type IBFT \
@@ -211,10 +212,10 @@ java --add-modules jdk.compiler -cp out \
   com.paymentlens.demo.FeaturePrerequisiteCli \
   --market PH --payment-type IBFT \
   "Introduce beneficiary name validation for PH IBFT payments"
-\`\`\`
+```
 
 The new **Feature route applicability — declared code guards** section reports
-\`MATCHED_DECLARED_ROUTE\`, \`NOT_MATCHED_DECLARED_ROUTE\`, or \`UNEVALUATED\`
+`MATCHED_DECLARED_ROUTE`, `NOT_MATCHED_DECLARED_ROUTE`, or `UNEVALUATED`
 alongside the actual guard's file, line, predicate, target method, and
 comparison literals. If explicit market/payment-type context is missing, no
 match is claimed merely because a story mentioned a market.
