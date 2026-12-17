@@ -174,3 +174,11 @@ The review **does not yet validate real feature entry points, market-specific ro
 This is a *code-dependency chain*, not proof of runtime feature applicability, mandatory fields, original request provenance or a bug. `LOCAL_ORIGIN` for a string concatenation means an input **contributes to** the composite key; it is **not** value identity. The weakest flow status is preserved. Search remains lexical (20 hits) and exploration is bounded (8 hops / 300 visits per input symbol / 12 candidate symbols per input name); results are **examples, not a completeness claim**.
 
 Follow-up: feature-specific entry/routing verification, configuration availability and negative cases where a shared method does *not* apply to the requested market. The existing VN-specific impact workflow stays separate.
+
+### Conditional guard inspection on discovered flow paths
+
+The CLI now adds **Conditional guard evidence (exploratory)**. The analyzer uses the JDK compiler AST to locate `if` conditions in methods appearing on exact-symbol input-flow chains. It reports referenced method parameters, source locations, and explicit return/throw when it is the final statement of a `then` branch.
+
+This helps distinguish an input merely being passed to a method from **code that checks the input and takes a conditional exit**. For the fictional VN demo, source investigation can show a guard checking the configuration-lookup parameters and returning `Optional.empty()`, as well as a separate preprocessor guard with a method return when the optional result is empty. This stage does **not** prove that a particular feature runtime route exercises those branches, that an input is absent, that the branches form a proven cross-method outcome, or that the software has a defect.
+
+The inspector does not analyze guards nested in lambdas, does not infer full branch semantics, and does not validate production metadata/configuration. If a relevant feature route is not evidenced, applicability remains **UNVERIFIED**. Evidence of real execution or authorization to read downstream services must be supplied separately. This review makes no claim of complete repository coverage.

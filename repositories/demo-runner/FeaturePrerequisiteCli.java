@@ -38,5 +38,7 @@ public final class FeaturePrerequisiteCli {
         System.out.println(FeatureEvidenceReview.toMarkdown(review));
         var connected = FeatureFlowContext.discover(result, facts);
         System.out.println(FeatureFlowContext.toMarkdown(connected));
+        var guards = FeatureGuardEvidence.inspect(root, connected);
+        System.out.println(FeatureGuardEvidence.toMarkdown(guards));
     }
 }
