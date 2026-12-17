@@ -60,5 +60,7 @@ jobs:
         run: node web/ui.test.js
       - name: Test generic feature prerequisite investigation
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeaturePrerequisiteExplorerTest
+      - name: Test directional feature evidence review
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeatureEvidenceReviewTest
       - name: Test optional LLM integration offline without API key
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.LlmEvidenceAssistantTest
