@@ -34,5 +34,7 @@ public final class FeaturePrerequisiteCli {
         var graph = new DependencyGraphBuilder().analyze(root);
         var result = FeaturePrerequisiteExplorer.investigate(requirement, facts, graph);
         System.out.println(FeaturePrerequisiteExplorer.toMarkdown(requirement, result));
+        var review = FeatureEvidenceReview.review(root, result, graph);
+        System.out.println(FeatureEvidenceReview.toMarkdown(review));
     }
 }
