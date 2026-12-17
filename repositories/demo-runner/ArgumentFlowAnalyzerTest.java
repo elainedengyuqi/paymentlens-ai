@@ -9,6 +9,8 @@ import javax.tools.SimpleJavaFileObject;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,6 +19,7 @@ public class ArgumentFlowAnalyzerTest {
     private int passed;
     private int failed;
     private List<FlowFact> facts = List.of();
+    private Path sourceRoot = Path.of("repositories");
 
     public static void main(String[] args) {
         Path root = args.length == 0 ? Path.of("repositories") : Path.of(args[0]);
@@ -24,6 +27,7 @@ public class ArgumentFlowAnalyzerTest {
     }
 
     private void runAll(Path root) {
+        sourceRoot = root;
         facts = ArgumentFlowAnalyzer.analyze(root);
         run("getCityCode returns DebtorAgent.cityCode", this::getCityCodeReturnsField);
         run("setCityCode writes its parameter into DebtorAgent.cityCode", this::setCityCodeWritesField);
@@ -65,6 +69,21 @@ public class ArgumentFlowAnalyzerTest {
         }
     }
 
+
+    /** Verify the AST line still points to the expected source statement after edits. */
+    private void checkSourceLine(FlowFact fact, String expected) {
+        try {
+            int line = Integer.parseInt(fact.line());
+            var lines = Files.readAllLines(sourceRoot.resolve(fact.sourceFile()));
+            check(line > 0 && line <= lines.size(), "invalid source line " + fact.line());
+            check(lines.get(line - 1).contains(expected),
+                "source line " + fact.line() + " did not contain " + expected
+                    + ", actual: " + lines.get(line - 1));
+        } catch (IOException | NumberFormatException error) {
+            throw new AssertionError("Could not inspect evidence source: " + error);
+        }
+    }
+
     private void getCityCodeReturnsField() {
         FlowFact fact = only(matches(
             facts,
@@ -75,7 +94,7 @@ public class ArgumentFlowAnalyzerTest {
         ), "getCityCode return");
         check(fact.origin().equals("field com.paymentlens.paymentapi.PaymentRequest.DebtorAgent#cityCode"),
             "origin was " + fact.origin());
-        check("47".equals(fact.line()), "line was " + fact.line());
+        checkSourceLine(fact, "return cityCode;");
         check(fact.sourceFile().endsWith("payment-api/PaymentRequest.java"), "file was " + fact.sourceFile());
     }
 
@@ -91,7 +110,7 @@ public class ArgumentFlowAnalyzerTest {
         check(fact.origin().startsWith("parameter "), "origin was " + fact.origin());
         check(fact.destination().equals("field com.paymentlens.paymentapi.PaymentRequest.DebtorAgent#cityCode"),
             "destination was " + fact.destination());
-        check("51".equals(fact.line()), "line was " + fact.line());
+        checkSourceLine(fact, "this.cityCode = cityCode;");
     }
 
     private void invokeScpayCoreBindsCityCode() {
@@ -105,7 +124,7 @@ public class ArgumentFlowAnalyzerTest {
         check(fact.origin().contains("invokeScpayCore(") && fact.origin().contains("#1#cityCode"),
             "origin was " + fact.origin());
         check(fact.destination().contains("#1#cityCode"), "destination was " + fact.destination());
-        check("38".equals(fact.line()), "line was " + fact.line());
+        checkSourceLine(fact, "vietnamIbftPreprocessor.process(");
         check(fact.sourceFile().endsWith("payment-orchestrator/PaymentOrchestrator.java"),
             "file was " + fact.sourceFile());
     }
