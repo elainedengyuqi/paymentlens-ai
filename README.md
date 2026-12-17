@@ -166,3 +166,11 @@ The `FeaturePrerequisiteCli` now appends an **evidence review** to the original 
 Each reported forward call edge keeps its actual source file and line. This avoids treating an unrelated **sibling caller** of a shared utility as if it were in the feature's forward call chain. Input names are deliberately not guessed to be equivalent (for example, `city` and `cityCode` remain separate names despite their potential data-flow relation).
 
 The review **does not yet validate real feature entry points, market-specific routing, conditional execution, mandatory inputs, source-to-sink provenance, or runtime configuration**. A source-line match checks anchor existence, not semantic truth. Top lexical hits are still capped at 20, forward exploration at 6 hops/200 methods; neither is a completeness percentage. Next: feature entry/applicability evidence, upstream provenance, and grounded prerequisite assessments with negative controls.
+
+### Connected flow from an unmentioned input (next investigation slice)
+
+`FeatureFlowContext` appends a bounded example of a **real multi-hop FlowFact chain per exact input name** to the existing exploratory CLI. Paths are created ONLY when the analyzer's **complete origin and destination symbol labels** match; similar field names or neighboring method calls do not create data-flow links. A real `cityCode` parameter can therefore be linked to a differently named `city` parameter when the Java argument-binding fact proves that exact call position.
+
+This is a *code-dependency chain*, not proof of runtime feature applicability, mandatory fields, original request provenance or a bug. `LOCAL_ORIGIN` for a string concatenation means an input **contributes to** the composite key; it is **not** value identity. The weakest flow status is preserved. Search remains lexical (20 hits) and exploration is bounded (8 hops / 300 visits per input symbol / 12 candidate symbols per input name); results are **examples, not a completeness claim**.
+
+Follow-up: feature-specific entry/routing verification, configuration availability and negative cases where a shared method does *not* apply to the requested market. The existing VN-specific impact workflow stays separate.
