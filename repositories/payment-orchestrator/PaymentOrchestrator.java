@@ -23,11 +23,17 @@ public class PaymentOrchestrator {
         // Pass all three lookup parameters to SCPAY Core.
         // No mandatory validation is performed here.
 
-        invokeScpayCore(
-            countryCode,
-            cityCode,
-            currencyCode
-        );
+        // Fictional route: only VN IBFT invokes this name-validation flow.
+        // Other markets/types intentionally skip the VN-specific preprocessor.
+        if ("VN".equals(countryCode) && "IBFT".equals(request.getPaymentType())) {
+            invokeScpayCore(
+                countryCode,
+                cityCode,
+                currencyCode
+            );
+        } else {
+            System.out.println("VN IBFT Name Validation route not selected.");
+        }
     }
 
     private void invokeScpayCore(
