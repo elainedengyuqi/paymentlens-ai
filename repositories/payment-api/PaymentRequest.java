@@ -8,6 +8,16 @@ public class PaymentRequest {
 
     private String currencyCode;
 
+    private String paymentType;
+
+    public String getPaymentType() {
+        return paymentType;
+    }
+
+    public void setPaymentType(String paymentType) {
+        this.paymentType = paymentType;
+    }
+
     public DebtorAgent getDebtorAgent() {
         return debtorAgent;
     }
