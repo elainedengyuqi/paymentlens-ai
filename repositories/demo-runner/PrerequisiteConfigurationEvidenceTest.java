@@ -40,7 +40,7 @@ public final class PrerequisiteConfigurationEvidenceTest {
             "literal configuration examples must be tied to the observed lookup's Map field");
 
         String report = PrerequisiteConfigurationEvidence.toMarkdown(config);
-        check(report.contains("NOT live") && report.contains("UNKNOWN")
+        check(report.contains("**NOT** live") && report.contains("UNKNOWN")
             && report.contains("VN|HANOI|VND") && report.contains("VN|HCMC|VND"),
             "do not overstate runtime configuration completeness");
 
