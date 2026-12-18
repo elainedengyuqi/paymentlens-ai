@@ -56,5 +56,7 @@ public final class FeaturePrerequisiteCli {
         System.out.println(FeatureRouteApplicability.toMarkdown(routes, feature));
         var triage = FeatureReadinessTriage.evaluate(connected, guards, routes);
         System.out.println(FeatureReadinessTriage.toMarkdown(triage, feature));
+        var upstream = PrerequisiteProvenanceVerifier.verify(triage, facts);
+        System.out.println(PrerequisiteProvenanceVerifier.toMarkdown(upstream, root));
     }
 }
