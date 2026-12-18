@@ -54,5 +54,7 @@ public final class FeaturePrerequisiteCli {
         var feature = new FeatureRouteApplicability.FeatureContext(market, paymentType);
         var routes = FeatureRouteApplicability.inspect(root, connected, feature);
         System.out.println(FeatureRouteApplicability.toMarkdown(routes, feature));
+        var triage = FeatureReadinessTriage.evaluate(connected, guards, routes);
+        System.out.println(FeatureReadinessTriage.toMarkdown(triage, feature));
     }
 }
