@@ -70,5 +70,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeatureRouteApplicabilityTest
       - name: Test feature readiness triage and negative market control
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeatureReadinessTriageTest
+      - name: Test prerequisite upstream provenance and null alternatives
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.PrerequisiteProvenanceVerifierTest
       - name: Test optional LLM integration offline without API key
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.LlmEvidenceAssistantTest
