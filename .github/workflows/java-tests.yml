@@ -72,5 +72,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeatureReadinessTriageTest
       - name: Test prerequisite upstream provenance and null alternatives
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.PrerequisiteProvenanceVerifierTest
+      - name: Test configuration source evidence and isolation
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.PrerequisiteConfigurationEvidenceTest
       - name: Test optional LLM integration offline without API key
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.LlmEvidenceAssistantTest
