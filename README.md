@@ -228,3 +228,17 @@ this guarded branch would not be selected for these inputs; it is **not** a
 claim that the feature has no dependencies across all systems. For genuine
 services, more complex conditional and configuration evidence must be
 supported explicitly and independently verified.
+
+### Feature Readiness triage — route-aware review candidates
+
+The CLI now appends a focused `Feature Readiness — prerequisite triage` section after its audit-oriented raw evidence. This combines **three independently derived** code facts:
+
+1. A multi-hop, **exact-symbol** input-flow path;
+2. An AST `if` guard on a parameter in that same flow, with an explicit `return` or `throw` as its positive branch's final statement;
+3. An observed source-level market/type route guard around a method on the same flow.
+
+Only a `MATCHED_DECLARED_ROUTE` promotes the joined code facts into **REVIEW_DECLARED_ROUTE** (a human-checkable *potential* prerequisite, **not** a defect). A `NOT_MATCHED_DECLARED_ROUTE` produces **NOT_SELECTED_IN_DECLARED_BRANCH**, keeps the original audit facts, and **does not** raise a VN-specific issue for PH IBFT. Missing/unevaluable feature selectors produce **ROUTE_CONTEXT_UNVERIFIED** and are never promoted.
+
+This stage contains **no named payment-market, CityCode or specific-business-rule checks**. The triage is intentionally conservative: simple declared route matches do not prove full runtime reachability, production configuration, successful/unsuccessful value population, or the absence of other routes. The `if` return/throw is only syntactic evidence; semantic and cross-method consequences still require investigation. No findings does **not** imply a safe feature. CI includes VN-positive, PH-negative, missing-feature-context and unrelated-same-named-parameter controls.
+
+Next: validate user-input provenance and configuration availability for applicable routes; independently compare prerequisite discovery with a general AI coding agent before claiming product differentiation.
