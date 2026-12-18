@@ -242,3 +242,58 @@ Only a `MATCHED_DECLARED_ROUTE` promotes the joined code facts into **REVIEW_DEC
 This stage contains **no named payment-market, CityCode or specific-business-rule checks**. The triage is intentionally conservative: simple declared route matches do not prove full runtime reachability, production configuration, successful/unsuccessful value population, or the absence of other routes. The `if` return/throw is only syntactic evidence; semantic and cross-method consequences still require investigation. No findings does **not** imply a safe feature. CI includes VN-positive, PH-negative, missing-feature-context and unrelated-same-named-parameter controls.
 
 Next: validate user-input provenance and configuration availability for applicable routes; independently compare prerequisite discovery with a general AI coding agent before claiming product differentiation.
+
+### Prerequisite Verification MVP: upstream provenance and observed config source
+
+The exploratory `FeaturePrerequisiteCli` now appends two further read-only
+sections after **Feature Readiness — prerequisite triage**:
+
+- **Prerequisite input provenance — reverse investigation**: for inputs selected
+  by a **matched declared route**, follow `FlowFact.destination → origin`
+  backwards using **exact full symbol labels**. Retain all evidence statuses,
+  show validated source line snippets, flag syntactic `null` alternatives
+  as **POSSIBLE_NULL_ALTERNATIVE**, and separately mark partial getter/call
+  origins or untraced boundaries. The report never promotes an incomplete
+  getter-to-field chain to CONFIRMED or equates a possible null branch with a
+  missing real-world field. Traversal is bounded at 12 hops, 12 branches and
+  180 visits per input.
+- **Configuration evidence — source snapshot**: for a `Map.get` call linked
+  by a route-selected exact-symbol flow path, resolve the **Map field symbol**
+  with the Java compiler AST. Then show **literal-string Map.put keys** and
+  value expressions written to precisely that field. Two maps with the same
+  field name in different Java classes do not get conflated. These are
+  *source-code examples*, **not live CMS or complete environment configuration**.
+
+Run with explicit feature selectors from the repository root:
+
+```bash
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeaturePrerequisiteCli \
+  --market VN --payment-type IBFT \
+  "Introduce beneficiary name validation for VN IBFT payments"
+
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeaturePrerequisiteCli \
+  --market PH --payment-type IBFT \
+  "Introduce beneficiary name validation for PH IBFT payments"
+```
+
+For the fictional VN example, the program is expected to show the
+potential-null alternative originating in `PaymentOrchestrator` and the
+literal `VN|HANOI|VND` / `VN|HCMC|VND` config writes in the same map as
+the lookup. The generic analysis does not contain special cases for VN,
+CityCode or the example config keys.
+
+**Key limits:** the tool does NOT yet prove full original API provenance;
+the upstream getter receiver is still partial. It does not prove production
+routing, whether a given request actually has an empty city, whether all
+effective configuration records exist, or whether the guarded return causes
+a real incident. A PH nonmatch should suppress VN-specific prerequisite
+verification, not delete the underlying audit evidence or claim all PH
+routes are safe.
+
+This is a *read-only evidence and uncertainty* improvement, not the final
+AI multi-round feature investigation or a completeness guarantee. Next:
+cross-method return/condition propagation and richer routing/config inputs,
+then compare discovery precision/recall to a general coding agent on blinded
+positive and negative examples.
