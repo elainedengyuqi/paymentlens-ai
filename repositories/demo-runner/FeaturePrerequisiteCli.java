@@ -58,5 +58,7 @@ public final class FeaturePrerequisiteCli {
         System.out.println(FeatureReadinessTriage.toMarkdown(triage, feature));
         var upstream = PrerequisiteProvenanceVerifier.verify(triage, facts);
         System.out.println(PrerequisiteProvenanceVerifier.toMarkdown(upstream, root));
+        var configEvidence = PrerequisiteConfigurationEvidence.inspect(root, triage);
+        System.out.println(PrerequisiteConfigurationEvidence.toMarkdown(configEvidence));
     }
 }
