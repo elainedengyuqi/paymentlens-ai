@@ -333,7 +333,7 @@ action history, unknowns, limits and attempted counterevidence checks. A
 "feature ready". Missing upstream data, unobserved config or an unsupported
 route must remain UNKNOWN.
 
-The fictional VN positive case and PH/unknown-route negative controls are
+Tool outcomes distinguish FOUND, NO_RESULT, INCONCLUSIVE (check executed but cannot establish a verdict), and UNKNOWN (no supported tool result). Source-only counterevidence typically ends INCONCLUSIVE, without a misleading "incomplete tool coverage" warning. An unavailable countercheck remains outstanding. The CLI explicitly reports readiness as NOT DETERMINED.\n\nThe fictional VN positive case and PH/unknown-route negative controls are
 tested offline. Live deployment config, full external repo coverage, real AI
 planning reliability and comparison with a generic coding agent remain
 future evaluation work.
