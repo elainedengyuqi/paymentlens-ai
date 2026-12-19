@@ -337,3 +337,46 @@ Tool outcomes distinguish FOUND, NO_RESULT, INCONCLUSIVE (check executed but can
 tested offline. Live deployment config, full external repo coverage, real AI
 planning reliability and comparison with a generic coding agent remain
 future evaluation work.
+
+
+### Finding-driven investigation planner (MVP 2.1)
+
+The LLM planner now receives an **available-step agenda per source-backed candidate**,
+including its exact-symbol evidence ID, the relevant source location, the current
+question, action history, tool outcomes and remaining unknowns. It chooses one of
+the offered actions and records its reason with the resulting tool outcome.
+Model output cannot create new code facts, route candidates or tool targets.
+
+The agenda is recalculated after every tool result. It permits dependency,
+route, upstream and configuration checks in whichever order the model chooses;
+a counterevidence check becomes available only after the four evidence
+investigations have been attempted. FINISH is offered only after all candidate
+counterchecks have been attempted (or when there were no candidate findings).
+This is a **bounded, audited investigation**, not free-form code execution.
+An unavailable countercheck remains incomplete, and FINISHED does not mean
+feature readiness.
+
+Offline integration test (a mock model deliberately chooses a different tool
+order from the deterministic baseline):
+
+```bash
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FindingDrivenInvestigationTest
+```
+
+Optional real model planning (requires a valid API key and an accessible model;
+never put credentials in a public repository):
+
+```bash
+export OPENAI_MODEL="your-accessible-model"
+# Set OPENAI_API_KEY securely in your own terminal, then run:
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeatureInvestigationCli \
+  --ai --market VN --payment-type IBFT \
+  "Introduce beneficiary name validation for VN IBFT payments"
+```
+
+The feature selectors are **currently supplied explicitly**; neither the model
+nor the source analyzer verifies actual production routing. Model reliability,
+investigation cost, prompt-injection resistance and comparison with a generic
+coding agent require further blind evaluation. No real LLM call runs in CI.
