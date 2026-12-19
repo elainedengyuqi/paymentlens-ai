@@ -51,7 +51,7 @@ public final class FeatureInvestigationCli {
             System.exit(2); return;
         }
         var feature = new FeatureRouteApplicability.FeatureContext(market,paymentType);
-        String revision = readRevision();
+        String revision = readRevision(root);
         FeatureInvestigationTools tools = new FeatureInvestigationTools(root, revision, feature);
         Planner planner = new BaselinePlanner();
         if (ai) {
@@ -85,16 +85,24 @@ public final class FeatureInvestigationCli {
         System.out.println("\nNo runtime readiness or defect decision is asserted.");
     }
 
-    private static String readRevision() {
+    private static String readRevision(Path sourceRoot) {
         try {
-            Process process = new ProcessBuilder("git", "rev-parse", "HEAD")
+            String directory = sourceRoot.toAbsolutePath().normalize().toString();
+            Process rev = new ProcessBuilder("git", "-C", directory, "rev-parse", "HEAD")
                 .redirectErrorStream(true).start();
-            String response = new String(process.getInputStream().readAllBytes()).trim();
-            if (process.waitFor() == 0 && response.matches("[0-9a-fA-F]{40}"))
-                return response;
-        } catch (IOException | InterruptedException ignored) {
-            if (ignored instanceof InterruptedException) Thread.currentThread().interrupt();
+            String commit = new String(rev.getInputStream().readAllBytes()).trim();
+            if (rev.waitFor() != 0 || !commit.matches("[0-9a-fA-F]{40}")) return "";
+
+            // A commit SHA must never be presented as the revision of dirty source files.
+            Process status = new ProcessBuilder("git", "-C", directory, "status",
+                    "--porcelain", "--untracked-files=all", "--", ".")
+                .redirectErrorStream(true).start();
+            String changes = new String(status.getInputStream().readAllBytes()).trim();
+            if (status.waitFor() != 0 || !changes.isEmpty()) return "";
+            return commit;
+        } catch (IOException | InterruptedException error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            return "";
         }
-        return "";
     }
 }
