@@ -12,23 +12,13 @@ import java.io.IOException;
 public final class FeatureInvestigationCli {
     private FeatureInvestigationCli() {}
 
-    /** Baseline that selects evidence by ID, not any feature-specific field names. */
+    /** Deterministic control: always chooses the first currently permitted evidence-bound step. */
     public static final class BaselinePlanner implements Planner {
-        private static final List<Action> STEPS = List.of(
-            Action.EXPLORE_DEPENDENCIES, Action.CHECK_APPLICABILITY,
-            Action.INVESTIGATE_INPUT, Action.INSPECT_CONFIGURATION,
-            Action.SEEK_COUNTEREVIDENCE);
         @Override public Decision choose(Snapshot state) {
-            if (state.history().isEmpty()) return new Decision(Action.DISCOVER_ENTRIES, "", "Discover candidates");
-            Set<String> completed = new HashSet<>();
-            state.history().forEach(h -> completed.add(h.action() + "|" + h.evidenceId()));
-            for (var entry : state.evidence().entrySet()) {
-                if (!entry.getValue().candidate()) continue;
-                for (Action next : STEPS)
-                    if (!completed.contains(next + "|" + entry.getKey()))
-                        return new Decision(next, entry.getKey(), "Investigate exact candidate evidence");
-            }
-            return new Decision(Action.FINISH, "", "No further baseline checks within selected evidence");
+            var step = InvestigationAgenda.available(state).get(0);
+            String reason = "Baseline question: " + step.question();
+            if (reason.length() > 400) reason = reason.substring(0, 400);
+            return new Decision(step.action(), step.evidenceId(), reason);
         }
     }
 
@@ -70,7 +60,8 @@ public final class FeatureInvestigationCli {
             + " | stop: " + run.stop() + "\n");
         for (ActionRecord step : run.state().history())
             System.out.println("- Action: " + step.action() + " " + step.evidenceId()
-                + " => " + step.outcome() + " (" + step.added() + " new evidence)");
+                + " => " + step.outcome() + " (" + step.added() + " new evidence)"
+                + " | why: " + step.reason());
         System.out.println("\n## Evidence (source facts are not runtime guarantees)\n");
         run.state().evidence().forEach((id,e)-> System.out.println("- " + id + " ["
             + e.level() + (e.candidate() ? ", POTENTIAL PREREQUISITE" : "")
