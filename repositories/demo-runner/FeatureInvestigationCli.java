@@ -82,7 +82,8 @@ public final class FeatureInvestigationCli {
         run.state().unknowns().forEach(u->System.out.println("- "+u));
         if (!run.counterchecksOutstanding().isEmpty())
             System.out.println("Counterevidence checks outstanding: " + run.counterchecksOutstanding());
-        System.out.println("\nNo runtime readiness or defect decision is asserted.");
+        System.out.println("\n## Readiness decision\nNOT DETERMINED — bounded source investigation, not a runtime or deployment certification.");
+        System.out.println("FINISHED means the selected investigation actions completed; it does not mean the feature is ready.");
     }
 
     private static String readRevision(Path sourceRoot) {
