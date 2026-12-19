@@ -321,7 +321,7 @@ java --add-modules jdk.compiler -cp out \
 ```
 
 To let an LLM select the next **allowlisted, read-only** action, run with
-`--ai` and set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` on your own
+`--ai` and set `OPENAI_API_KEY` and `OPENAI_MODEL` on your own
 machine; the key stays server-side. The deterministic baseline runs a
 predefined sequence of checks over the **discovered evidence IDs**, not an
 LLM-controlled investigation. It is the repeatable integration baseline.
