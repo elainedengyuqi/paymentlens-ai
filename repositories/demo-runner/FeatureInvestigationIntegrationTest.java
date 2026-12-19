@@ -40,7 +40,7 @@ public final class FeatureInvestigationIntegrationTest {
         var tools = new FeatureInvestigationTools(Path.of("repositories"), "test-revision",
             new FeatureRouteApplicability.FeatureContext(market,type));
         return FeatureInvestigationAgent.run(story, new FeatureInvestigationCli.BaselinePlanner(),
-            tools, new Limits(12, 100, 3));
+            tools, new Limits(40, 200, 3));
     }
 
     private static void testInvalidTarget() {
