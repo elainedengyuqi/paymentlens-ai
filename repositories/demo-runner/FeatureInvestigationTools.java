@@ -97,7 +97,7 @@ public final class FeatureInvestigationTools implements FeatureInvestigationAgen
             unknowns.add("Compiler errors limit source evidence");
         if (result.isEmpty()) {
             unknowns.add("No candidate confirmed for selected declared source route; this is NOT proof of readiness");
-            return new ToolResult(Outcome.UNKNOWN, result, List.of(), unknowns);
+            return new ToolResult(Outcome.NO_RESULT, result, List.of(), unknowns);
         }
         return new ToolResult(Outcome.FOUND, result,
             List.of("Which selected-route inputs have uncertain origins, configuration or alternative outcomes?"),
@@ -159,7 +159,7 @@ public final class FeatureInvestigationTools implements FeatureInvestigationAgen
                     unknowns.add("Upstream origin untraced or external: " + branch.rootSymbol());
             }
         }
-        return new ToolResult(results.isEmpty() ? Outcome.UNKNOWN : Outcome.FOUND,
+        return new ToolResult(results.isEmpty() ? Outcome.INCONCLUSIVE : Outcome.FOUND,
             results, List.of("Can upstream owners guarantee input population for this feature?"), unknowns);
     }
 
@@ -182,7 +182,8 @@ public final class FeatureInvestigationTools implements FeatureInvestigationAgen
     private ToolResult inspectConfig(Bound bound) {
         var lookups = selectedLookups(bound);
         if (lookups.isEmpty())
-            return ToolResult.unknown("No source-resolved configuration lookup on selected exact-symbol path");
+            return new ToolResult(Outcome.INCONCLUSIVE, List.of(), List.of(),
+                List.of("No source-resolved configuration lookup on selected exact-symbol path; runtime configuration UNKNOWN"));
         List<Evidence> results = new ArrayList<>();
         for (var lookup : lookups) {
             results.add(fact("Selected Map lookup on exact field " + lookup.mapField()
@@ -216,7 +217,7 @@ public final class FeatureInvestigationTools implements FeatureInvestigationAgen
         if (lookups.isEmpty()) unknowns.add("No relevant runtime configuration evidence available");
         else unknowns.add("Observed source configuration cannot verify deployed lookup-key completeness");
         unknowns.add("Counterevidence check is a source-only attempt, NOT a proof of feature readiness or defect");
-        return new ToolResult(Outcome.UNKNOWN, List.of(),
+        return new ToolResult(Outcome.INCONCLUSIVE, List.of(),
             List.of("Validate upstream guarantees, deployment configuration and an E2E negative case"),
             unknowns);
     }
