@@ -17,7 +17,9 @@ public final class FeatureInvestigationAgentTest {
         keepsDistinctSymbols();
         checksFactAnchors();
         validatesModelProtocol();
-        System.out.println("PASS bounded investigation safety and planning contracts (9 groups)");
+        validatesPerFindingAgenda();
+        refusesDerivedEvidenceTarget();
+        System.out.println("PASS bounded investigation safety and planning contracts (11 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -122,13 +124,65 @@ public final class FeatureInvestigationAgentTest {
         var invalid = new ModelInvestigationPlanner((system,input)->"DISCOVER_ENTRIES|E404|Wrong target");
         Run result = FeatureInvestigationAgent.run("Feature", invalid, (d,s)->discovery(),
             new Limits(3,10,2));
-        check(result.stop() == Stop.INVALID_ACTION, "Invalid model target allowed");
+        check(result.stop() == Stop.PLANNER_ERROR, "Model selected invalid agenda item");
         try {
             new ModelInvestigationPlanner((system,input)->"FINISH|-|Done\nEXTRA")
                 .choose(new Snapshot("Feature", Map.of(), List.of(), List.of(), List.of(), 3));
             throw new AssertionError("Model multiline injection accepted");
         } catch (IllegalArgumentException expected) { }
     }
+
+    private static void validatesPerFindingAgenda() throws Exception {
+        Evidence candidate = evidence("pkg.Sample#candidate", true).numbered("E1");
+        Evidence derived = evidence("pkg.Sample#derived", false).numbered("E2");
+        List<ActionRecord> history = List.of(new ActionRecord(Action.DISCOVER_ENTRIES,
+            "", Outcome.FOUND, 2, "Discovered source evidence"));
+        var state = new Snapshot("Feature", Map.of("E1", candidate, "E2", derived),
+            List.of(), List.of(), history, 8);
+        var available = InvestigationAgenda.available(state);
+        check(available.stream().allMatch(option -> option.evidenceId().equals("E1")),
+            "Derived evidence must never be a tool target");
+        check(available.stream().noneMatch(option -> option.action() == Action.FINISH
+            || option.action() == Action.SEEK_COUNTEREVIDENCE),
+            "Finish and countercheck cannot precede prerequisite investigation");
+        check(available.stream().anyMatch(option -> option.action() == Action.INVESTIGATE_INPUT
+            && option.question().contains("pkg.Sample#candidate")),
+            "Input-specific investigation question missing");
+
+        var earlyFinish = new ModelInvestigationPlanner((sys,context)->"FINISH|-|too soon");
+        try { earlyFinish.choose(state); throw new AssertionError("Premature finish permitted"); }
+        catch (IllegalArgumentException expected) {}
+        var forged = new ModelInvestigationPlanner((sys,context)->"INVESTIGATE_INPUT|E2|derived");
+        try { forged.choose(state); throw new AssertionError("Noncandidate target permitted"); }
+        catch (IllegalArgumentException expected) {}
+
+        var allActions = new ArrayList<>(history);
+        for (Action a : List.of(Action.EXPLORE_DEPENDENCIES, Action.CHECK_APPLICABILITY,
+                Action.INVESTIGATE_INPUT, Action.INSPECT_CONFIGURATION)) {
+            allActions.add(new ActionRecord(a, "E1", Outcome.INCONCLUSIVE, 0, "Checked"));
+        }
+        var readyToChallenge = new Snapshot("Feature", state.evidence(), List.of(), List.of(),
+            allActions, 3);
+        var challenge = InvestigationAgenda.available(readyToChallenge);
+        check(challenge.size() == 1 && challenge.get(0).action() == Action.SEEK_COUNTEREVIDENCE,
+            "Countercheck should become available after evidence investigation");
+        allActions.add(new ActionRecord(Action.SEEK_COUNTEREVIDENCE,"E1",
+            Outcome.INCONCLUSIVE,0,"Checked alternative"));
+        var finished = new Snapshot("Feature", state.evidence(), List.of(), List.of(), allActions, 2);
+        check(InvestigationAgenda.available(finished).get(0).action() == Action.FINISH,
+            "Bounded stop should only become available after checking alternatives");
+    }
+
+    private static void refusesDerivedEvidenceTarget() {
+        Planner planner = s -> s.history().isEmpty()
+            ? new Decision(Action.DISCOVER_ENTRIES,"","Start")
+            : new Decision(Action.INVESTIGATE_INPUT,"E1","Unbound");
+        Run run = FeatureInvestigationAgent.run("Feature", planner, (d,s) ->
+            new ToolResult(Outcome.FOUND, List.of(evidence("pkg.Derived#only", false)),
+                List.of(), List.of()), new Limits(3,10,2));
+        check(run.stop() == Stop.INVALID_ACTION, "Derived evidence must not be accepted as a target");
+    }
+
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
