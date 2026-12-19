@@ -297,3 +297,43 @@ AI multi-round feature investigation or a completeness guarantee. Next:
 cross-method return/condition propagation and richer routing/config inputs,
 then compare discovery precision/recall to a general coding agent on blinded
 positive and negative examples.
+
+
+## MVP 2 — Bounded Feature Investigation (experimental)
+
+This layer reuses the existing Java analyzers and introduces an evidence-ID-based,
+bounded investigation loop. Source-derived findings are **not** proof of runtime
+readiness, actual request values, a complete deployment configuration or defects.
+
+Compile and run the deterministic baseline (no API key or LLM required):
+
+```bash
+mkdir -p out
+find repositories -name '*.java' -type f -print0 | xargs -0 javac -d out
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeatureInvestigationAgentTest
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeatureInvestigationIntegrationTest
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeatureInvestigationCli \
+  --market VN --payment-type IBFT \
+  "Introduce beneficiary name validation for VN IBFT payments"
+```
+
+To let an LLM select the next **allowlisted, read-only** action, run with
+`--ai` and set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` on your own
+machine; the key stays server-side. The deterministic baseline runs a
+predefined sequence of checks over the **discovered evidence IDs**, not an
+LLM-controlled investigation. It is the repeatable integration baseline.
+
+Each potential prerequisite is paired with an exact-symbol binding: the tool
+adapter rejects name-only fallback. The agent maintains an evidence ledger,
+action history, unknowns, limits and attempted counterevidence checks. A
+`FINISHED` investigation means **the bounded action loop stopped**, not
+"feature ready". Missing upstream data, unobserved config or an unsupported
+route must remain UNKNOWN.
+
+The fictional VN positive case and PH/unknown-route negative controls are
+tested offline. Live deployment config, full external repo coverage, real AI
+planning reliability and comparison with a generic coding agent remain
+future evaluation work.
