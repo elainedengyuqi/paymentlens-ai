@@ -10,13 +10,14 @@ public final class FeatureInvestigationAgentTest {
     public static void main(String[] args) throws Exception {
         completesAfterCountercheck();
         refusesPrematureReadiness();
+        unavailableCountercheckDoesNotCount();
         refusesInventedTarget();
         refusesRepeatedAction();
         respectsActionBudget();
         keepsDistinctSymbols();
         checksFactAnchors();
         validatesModelProtocol();
-        System.out.println("PASS bounded investigation safety and planning contracts (8 groups)");
+        System.out.println("PASS bounded investigation safety and planning contracts (9 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -34,13 +35,32 @@ public final class FeatureInvestigationAgentTest {
             default -> new Decision(Action.FINISH, "", "End");
         };
         Tools tools = (decision, state) -> decision.action() == Action.DISCOVER_ENTRIES
-            ? discovery() : ToolResult.unknown("Runtime config not independently checked");
+            ? discovery() : new ToolResult(Outcome.INCONCLUSIVE, List.of(), List.of(),
+                List.of("Runtime config not independently checked"));
         Run run = FeatureInvestigationAgent.run("A feature", planner, tools, new Limits(5, 20, 3));
         check(run.stop() == Stop.FINISHED, "Should finish only after challenge");
         check(run.counterchecksOutstanding().isEmpty(), "Challenge not tracked");
         check(run.state().history().size() == 2, "Action audit missing");
         check(run.state().unknowns().stream().anyMatch(x -> x.contains("Runtime config")),
             "Unknown must remain");
+        check(run.state().history().get(1).outcome() == Outcome.INCONCLUSIVE,
+            "Completed but inconclusive challenge should be recorded");
+        check(run.state().unknowns().stream().noneMatch(x -> x.contains("Tool coverage unavailable")),
+            "An inconclusive result must not imply missing tool coverage");
+    }
+    private static void unavailableCountercheckDoesNotCount() {
+        Planner planner = s -> s.history().isEmpty()
+            ? new Decision(Action.DISCOVER_ENTRIES, "", "Discover")
+            : s.history().size() == 1
+                ? new Decision(Action.SEEK_COUNTEREVIDENCE, "E1", "Challenge")
+                : new Decision(Action.FINISH, "", "Stop");
+        Tools tools = (d,s) -> d.action() == Action.DISCOVER_ENTRIES
+            ? discovery() : ToolResult.unknown("Countercheck implementation unavailable");
+        Run run = FeatureInvestigationAgent.run("Feature", planner, tools, new Limits(4,20,3));
+        check(run.stop() == Stop.REVIEW_REQUIRED, "Unavailable countercheck cannot complete review");
+        check(run.counterchecksOutstanding().equals(List.of("E1")), "Missing countercheck must stay outstanding");
+        check(run.state().unknowns().stream().anyMatch(u -> u.contains("Tool coverage unavailable")),
+            "Missing tool coverage must be reported");
     }
     private static void refusesPrematureReadiness() {
         Planner planner = s -> s.history().isEmpty()
