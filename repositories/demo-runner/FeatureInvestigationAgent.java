@@ -70,7 +70,7 @@ public final class FeatureInvestigationAgent {
             if (actions < 1 || actions > 40 || evidence < 1 || evidence > 500
                 || stalls < 1 || stalls > actions) throw new IllegalArgumentException("Invalid limits");
         }
-        public static Limits defaults() { return new Limits(12, 100, 3); }
+        public static Limits defaults() { return new Limits(40, 200, 3); }
     }
 
     public static Run run(String requirement, Planner planner, Tools tools, Limits limits) {
