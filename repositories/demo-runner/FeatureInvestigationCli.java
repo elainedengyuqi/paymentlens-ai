@@ -57,7 +57,9 @@ public final class FeatureInvestigationCli {
         if (ai) {
             String key = System.getenv("OPENAI_API_KEY");
             if (key == null || key.isBlank()) throw new IllegalArgumentException("OPENAI_API_KEY required for --ai");
-            String model = System.getenv().getOrDefault("OPENAI_MODEL", "gpt-5.5");
+            String model = System.getenv("OPENAI_MODEL");
+            if (model == null || model.isBlank())
+                throw new IllegalArgumentException("OPENAI_MODEL required for --ai");
             var client = new LlmEvidenceAssistant.OpenAiResponsesClient(key, model);
             planner = new ModelInvestigationPlanner(client::complete);
         }
