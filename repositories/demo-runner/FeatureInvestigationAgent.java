@@ -9,7 +9,8 @@ public final class FeatureInvestigationAgent {
     public enum Action { DISCOVER_ENTRIES, EXPLORE_DEPENDENCIES, CHECK_APPLICABILITY,
         INVESTIGATE_INPUT, INSPECT_CONFIGURATION, SEEK_COUNTEREVIDENCE, FINISH }
     public enum Level { VERIFIED_CODE_FACT, CONDITIONAL, UNKNOWN }
-    public enum Outcome { FOUND, NO_RESULT, UNKNOWN }
+    /** UNKNOWN is unavailable/unsupported tool coverage; INCONCLUSIVE is a completed investigation without a verdict. */
+    public enum Outcome { FOUND, NO_RESULT, INCONCLUSIVE, UNKNOWN }
     public enum Stop { FINISHED, REVIEW_REQUIRED, BUDGET_EXHAUSTED, INVALID_ACTION,
         REPEATED_ACTION, TOOL_ERROR, PLANNER_ERROR, STALLED }
 
@@ -115,7 +116,6 @@ public final class FeatureInvestigationAgent {
                 return end(requirement, ledger, questions, unknowns, history,
                     Stop.TOOL_ERROR, limits.actions()-step-1, challenged);
             }
-            if (decision.action() == Action.SEEK_COUNTEREVIDENCE) challenged.add(decision.evidenceId());
             int before = ledger.size();
             for (Evidence e : result.evidence()) {
                 String key = e.level() + "|" + e.revision() + "|" + e.file() + "|"
@@ -130,12 +130,16 @@ public final class FeatureInvestigationAgent {
                 ledger.put(id, e.numbered(id));
                 fingerprints.add(key);
             }
+            // A blocked or unsupported countercheck must not count as an attempted verification.
+            // Do not mark a check complete until its evidence has been successfully recorded.
+            if (decision.action() == Action.SEEK_COUNTEREVIDENCE
+                && result.outcome() != Outcome.UNKNOWN) challenged.add(decision.evidenceId());
             questions.addAll(result.questions());
             unknowns.addAll(result.unknowns());
             history.add(new ActionRecord(decision.action(), decision.evidenceId(), result.outcome(),
                 ledger.size()-before));
             if (result.outcome() == Outcome.UNKNOWN)
-                unknowns.add("Incomplete tool coverage: " + decision.action());
+                unknowns.add("Tool coverage unavailable or unsupported: " + decision.action());
             boolean progress = ledger.size() > before ||
                 result.questions().stream().anyMatch(q -> !state.questions().contains(q)) ||
                 result.unknowns().stream().anyMatch(q -> !state.unknowns().contains(q));
