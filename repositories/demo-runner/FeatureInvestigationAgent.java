@@ -32,8 +32,9 @@ public final class FeatureInvestigationAgent {
         public Decision {
             Objects.requireNonNull(action);
             evidenceId = evidenceId == null ? "" : evidenceId.trim();
-            reason = reason == null ? "" : reason;
-            if (reason.length() > 400) throw new IllegalArgumentException("Reason too long");
+            reason = reason == null ? "" : reason.trim();
+            if (reason.length() > 400 || reason.contains("\n") || reason.contains("\r"))
+                throw new IllegalArgumentException("Invalid decision reason");
         }
     }
     public record ToolResult(Outcome outcome, List<Evidence> evidence, List<String> questions,
@@ -48,7 +49,13 @@ public final class FeatureInvestigationAgent {
             return new ToolResult(Outcome.UNKNOWN, List.of(), List.of(), List.of(reason));
         }
     }
-    public record ActionRecord(Action action, String evidenceId, Outcome outcome, int added) {}
+    /** Keeps the selected reason with each tool result for a reviewable investigation trail. */
+    public record ActionRecord(Action action, String evidenceId, Outcome outcome, int added,
+                               String reason) {
+        public ActionRecord(Action action, String evidenceId, Outcome outcome, int added) {
+            this(action, evidenceId, outcome, added, "");
+        }
+    }
     public record Snapshot(String requirement, Map<String,Evidence> evidence,
                            List<String> questions, List<String> unknowns,
                            List<ActionRecord> history, int remaining) {
@@ -95,7 +102,8 @@ public final class FeatureInvestigationAgent {
             boolean untargeted = decision.action() == Action.DISCOVER_ENTRIES
                 || decision.action() == Action.FINISH;
             if (untargeted ? !decision.evidenceId().isBlank()
-                : !ledger.containsKey(decision.evidenceId())) {
+                : !ledger.containsKey(decision.evidenceId())
+                    || !ledger.get(decision.evidenceId()).candidate()) {
                 unknowns.add("Unknown or invalid evidence target: " + decision.evidenceId());
                 return end(requirement, ledger, questions, unknowns, history,
                     Stop.INVALID_ACTION, limits.actions()-step, challenged);
@@ -137,7 +145,7 @@ public final class FeatureInvestigationAgent {
             questions.addAll(result.questions());
             unknowns.addAll(result.unknowns());
             history.add(new ActionRecord(decision.action(), decision.evidenceId(), result.outcome(),
-                ledger.size()-before));
+                ledger.size()-before, decision.reason()));
             if (result.outcome() == Outcome.UNKNOWN)
                 unknowns.add("Tool coverage unavailable or unsupported: " + decision.action());
             boolean progress = ledger.size() > before ||
