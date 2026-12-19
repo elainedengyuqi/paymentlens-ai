@@ -222,7 +222,7 @@ public final class FeatureInvestigationTools implements FeatureInvestigationAgen
     }
 
     private Evidence fact(String claim, String file, long line, String symbol, boolean codeConfirmed) {
-        Level level = codeConfirmed && !revision.isBlank() && file != null
+        Level level = codeConfirmed && revision.matches("[0-9a-fA-F]{40}") && file != null
             && !file.isBlank() && line > 0 && symbol != null && !symbol.isBlank()
             ? Level.VERIFIED_CODE_FACT : Level.CONDITIONAL;
         return new Evidence(null, level, claim, revision, file, line, symbol, false);
