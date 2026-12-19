@@ -77,5 +77,7 @@ jobs:
       - name: Test optional LLM integration offline without API key
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.LlmEvidenceAssistantTest
 
+      - name: Test bounded investigation decision and evidence gates
+        run: java -cp out com.paymentlens.demo.FeatureInvestigationAgentTest
       - name: Test bounded feature investigation with real analyzers
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeatureInvestigationIntegrationTest
