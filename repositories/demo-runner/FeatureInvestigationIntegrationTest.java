@@ -18,8 +18,11 @@ public final class FeatureInvestigationIntegrationTest {
             "No provenance investigation");
         check(vn.state().history().stream().anyMatch(h -> h.action() == Action.INSPECT_CONFIGURATION),
             "No configuration investigation");
-        check(vn.state().history().stream().anyMatch(h -> h.action() == Action.SEEK_COUNTEREVIDENCE),
-            "No counterevidence attempt");
+        check(vn.state().history().stream().anyMatch(h -> h.action() == Action.SEEK_COUNTEREVIDENCE
+            && h.outcome() == Outcome.INCONCLUSIVE),
+            "Source-only counterevidence must be recorded as a completed inconclusive attempt");
+        check(vn.state().unknowns().stream().noneMatch(u -> u.contains("Tool coverage unavailable")),
+            "Completed source-only countercheck must not be mislabeled missing tool coverage");
         check(vn.state().unknowns().stream().anyMatch(u -> u.toLowerCase().contains("runtime")
             || u.toLowerCase().contains("deployment") || u.toLowerCase().contains("source-only")),
             "Runtime uncertainty disappeared");
