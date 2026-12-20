@@ -135,10 +135,42 @@ public final class LlmEvidenceAssistant {
                 .header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build();
             HttpResponse<String> resp=http.send(req,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if(resp.statusCode()!=200)throw new IOException("Model endpoint HTTP "+resp.statusCode());
+            if(resp.statusCode()!=200)throw apiError(resp.statusCode(),resp.body());
             return outputText(resp.body());
         }
     }
+    /**
+     * Only expose allowlisted API error identifiers. Never echo the raw response,
+     * which can contain untrusted text or other sensitive diagnostics.
+     * This method makes no retry requests: quota errors cannot be fixed by retrying.
+     */
+    static IOException apiError(int status, String body) {
+        String category = "";
+        if (status == 429) {
+            category = "unclassified_429";
+            try {
+                Object parsed = SimpleJson.parse(body);
+                if (parsed instanceof Map<?,?> top && top.get("error") instanceof Map<?,?> error) {
+                    Object code = error.get("code");
+                    Object type = error.get("type");
+                    if (code instanceof String value && API_429_CODES.contains(value))
+                        category = value;
+                    else if ("insufficient_quota".equals(type))
+                        category = "insufficient_quota";
+                }
+            } catch (RuntimeException ignored) {
+                // Malformed/non-JSON responses reveal no diagnostic beyond HTTP status.
+            }
+        }
+        return new IOException("Model endpoint HTTP " + status
+            + (category.isEmpty() ? "" : " [" + category + "]"));
+    }
+
+    private static final java.util.Set<String> API_429_CODES = java.util.Set.of(
+        "rate_limit_exceeded", "insufficient_quota", "credit_balance_exhausted",
+        "organization_usage_limit_exceeded", "organization_spend_limit_exceeded",
+        "project_spend_limit_exceeded", "api_key_spend_limit_exceeded");
+
     static String outputText(String json) throws IOException {
         Object parsed;
         try { parsed=SimpleJson.parse(json); }
