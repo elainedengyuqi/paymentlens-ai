@@ -23,7 +23,8 @@ public final class FeatureInvestigationAgentTest {
         stillStopsRepeatedUnsupportedTools();
         reportsTransportFailureWithoutFallback();
         permitsAutomaticFinishOnlyAtEnd();
-        System.out.println("PASS bounded investigation safety and planning contracts (15 groups)");
+        retriesIncompleteModelReplyOnce();
+        System.out.println("PASS bounded investigation safety and planning contracts (16 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -270,6 +271,21 @@ public final class FeatureInvestigationAgentTest {
         Decision choice = planner.choose(ended);
         check(choice.action() == Action.FINISH && calls.get() == 0,
             "Unambiguous FINISH should not require an API request");
+    }
+
+    private static void retriesIncompleteModelReplyOnce() throws Exception {
+        var calls = new AtomicInteger();
+        var planner = new ModelInvestigationPlanner((system,input) -> {
+            if (calls.incrementAndGet() == 1)
+                throw new java.io.IOException("Incomplete model response");
+            return "DISCOVER_ENTRIES|-|Investigate source entries";
+        });
+        Decision answer = planner.choose(new Snapshot(
+            "Feature", Map.of(), List.of(), List.of(), List.of(), 3));
+        check(calls.get() == 2 && answer.action() == Action.DISCOVER_ENTRIES,
+            "Truncated model reply should be retried once");
+        check(answer.reason().startsWith("MODEL_RETRY_ACCEPTED:"),
+            "Recovered incomplete reply should remain visible in audit");
     }
 
     private static void check(boolean value, String message) {
