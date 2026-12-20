@@ -95,7 +95,9 @@ public final class FeatureInvestigationAgent {
             Decision decision;
             try { decision = Objects.requireNonNull(planner.choose(state)); }
             catch (Exception failure) {
-                unknowns.add("Planner error: " + failure.getClass().getSimpleName());
+                if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+                unknowns.add("Planner error: " + failure.getClass().getSimpleName()
+                    + safePlannerFailure(failure));
                 return end(requirement, ledger, questions, unknowns, history,
                     Stop.PLANNER_ERROR, limits.actions()-step, challenged);
             }
@@ -146,6 +148,9 @@ public final class FeatureInvestigationAgent {
             unknowns.addAll(result.unknowns());
             history.add(new ActionRecord(decision.action(), decision.evidenceId(), result.outcome(),
                 ledger.size()-before, decision.reason()));
+            if (decision.reason().startsWith("PLANNER_FALLBACK:"))
+                unknowns.add("Model choice was rejected; allowlisted deterministic fallback used for "
+                    + decision.action() + " " + decision.evidenceId());
             if (result.outcome() == Outcome.UNKNOWN)
                 unknowns.add("Tool coverage unavailable or unsupported: " + decision.action());
             // A new, supported investigation step is progress even if its evidence
@@ -179,6 +184,18 @@ public final class FeatureInvestigationAgent {
         List<String> remaining = outstanding(e, checked);
         if (!remaining.isEmpty()) u.add("Counterevidence not investigated for " + remaining);
         return new Run(snap(req, e, q, u, h, left), reason, remaining);
+    }
+    /** Include only known-safe transport failure categories; never echo raw API output. */
+    private static String safePlannerFailure(Exception error) {
+        if (!(error instanceof java.io.IOException)) return "";
+        String message = error.getMessage();
+        if (message == null) return "";
+        if (message.matches("Model endpoint HTTP [0-9]{3}"))
+            return " (" + message + ")";
+        if (java.util.Set.of("Incomplete model response", "Missing output_text",
+                "Malformed model JSON").contains(message))
+            return " (" + message + ")";
+        return " (model transport I/O failure; see local network configuration)";
     }
     private static boolean blank(String s) { return s == null || s.isBlank(); }
 }
