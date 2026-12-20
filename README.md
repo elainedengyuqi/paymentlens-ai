@@ -347,6 +347,14 @@ question, action history, tool outcomes and remaining unknowns. It chooses one o
 the offered actions and records its reason with the resulting tool outcome.
 Model output cannot create new code facts, route candidates or tool targets.
 
+Agent progress is based on **distinct completed source investigations**,
+not just the number of newly deduplicated evidence facts. Several route or
+configuration checks may legitimately reuse the same source evidence while
+covering different candidate inputs. Such `FOUND`, `NO_RESULT`, or
+`INCONCLUSIVE` steps must not produce `STALLED`. Consecutive `UNKNOWN`
+(tool unavailable/unsupported) results still activate the bounded stall
+guard. This distinction is covered by `FeatureInvestigationAgentTest`.
+
 The agenda is recalculated after every tool result. It permits dependency,
 route, upstream and configuration checks in whichever order the model chooses;
 a counterevidence check becomes available only after the four evidence
