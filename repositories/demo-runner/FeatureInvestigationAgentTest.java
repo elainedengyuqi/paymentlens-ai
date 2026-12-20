@@ -21,7 +21,9 @@ public final class FeatureInvestigationAgentTest {
         refusesDerivedEvidenceTarget();
         acceptsCompletedChecksWithNoNewEvidence();
         stillStopsRepeatedUnsupportedTools();
-        System.out.println("PASS bounded investigation safety and planning contracts (13 groups)");
+        reportsTransportFailureWithoutFallback();
+        permitsAutomaticFinishOnlyAtEnd();
+        System.out.println("PASS bounded investigation safety and planning contracts (15 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -123,15 +125,28 @@ public final class FeatureInvestigationAgentTest {
         });
         check(valid.choose(new Snapshot("Feature", Map.of(), List.of(), List.of(), List.of(), 3))
             .action() == Action.DISCOVER_ENTRIES, "Valid planner result rejected");
-        var invalid = new ModelInvestigationPlanner((system,input)->"DISCOVER_ENTRIES|E404|Wrong target");
-        Run result = FeatureInvestigationAgent.run("Feature", invalid, (d,s)->discovery(),
-            new Limits(3,10,2));
-        check(result.stop() == Stop.PLANNER_ERROR, "Model selected invalid agenda item");
-        try {
-            new ModelInvestigationPlanner((system,input)->"FINISH|-|Done\nEXTRA")
-                .choose(new Snapshot("Feature", Map.of(), List.of(), List.of(), List.of(), 3));
-            throw new AssertionError("Model multiline injection accepted");
-        } catch (IllegalArgumentException expected) { }
+        var state = new Snapshot("Feature", Map.of(), List.of(), List.of(), List.of(), 3);
+        var retryCount = new AtomicInteger();
+        var corrected = new ModelInvestigationPlanner((system,input) ->
+            retryCount.incrementAndGet() == 1
+                ? "DISCOVER_ENTRIES|E404|Wrong target" : "DISCOVER_ENTRIES|-|Corrected choice");
+        Decision fixed = corrected.choose(state);
+        check(fixed.action() == Action.DISCOVER_ENTRIES && retryCount.get() == 2,
+            "Invalid model choice should receive one corrective retry");
+
+        var invalid = new ModelInvestigationPlanner((system,input) ->
+            "DISCOVER_ENTRIES|E404|Wrong target");
+        Decision fallback = invalid.choose(state);
+        check(fallback.action() == Action.DISCOVER_ENTRIES && fallback.evidenceId().isBlank()
+            && fallback.reason().startsWith("PLANNER_FALLBACK:"),
+            "Repeated invalid choices must use a labeled allowlisted fallback");
+
+        var multiline = new ModelInvestigationPlanner((system,input) ->
+            "FINISH|-|Done\nEXTRA");
+        Decision safe = multiline.choose(state);
+        check(safe.action() == Action.DISCOVER_ENTRIES
+            && safe.reason().contains("MULTILINE_RESPONSE"),
+            "Multiline model output must not be executed");
     }
 
     private static void validatesPerFindingAgenda() throws Exception {
@@ -152,11 +167,15 @@ public final class FeatureInvestigationAgentTest {
             "Input-specific investigation question missing");
 
         var earlyFinish = new ModelInvestigationPlanner((sys,context)->"FINISH|-|too soon");
-        try { earlyFinish.choose(state); throw new AssertionError("Premature finish permitted"); }
-        catch (IllegalArgumentException expected) {}
+        Decision safeEarly = earlyFinish.choose(state);
+        check(safeEarly.action() != Action.FINISH
+            && safeEarly.reason().startsWith("PLANNER_FALLBACK:"),
+            "Premature finish may not execute even after two invalid responses");
         var forged = new ModelInvestigationPlanner((sys,context)->"INVESTIGATE_INPUT|E2|derived");
-        try { forged.choose(state); throw new AssertionError("Noncandidate target permitted"); }
-        catch (IllegalArgumentException expected) {}
+        Decision safeForged = forged.choose(state);
+        check(!safeForged.evidenceId().equals("E2")
+            && safeForged.reason().startsWith("PLANNER_FALLBACK:"),
+            "Model may not invoke unbound derived evidence even after retries");
 
         var allActions = new ArrayList<>(history);
         for (Action a : List.of(Action.EXPLORE_DEPENDENCIES, Action.CHECK_APPLICABILITY,
@@ -223,6 +242,34 @@ public final class FeatureInvestigationAgentTest {
             "Stall limit must apply to missing tool coverage");
         check(!run.counterchecksOutstanding().isEmpty(),
             "Unsupported checks must not certify a prerequisite");
+    }
+
+    private static void reportsTransportFailureWithoutFallback() {
+        var calls = new AtomicInteger();
+        var planner = new ModelInvestigationPlanner((system,input) -> {
+            calls.incrementAndGet();
+            throw new java.io.IOException("Model endpoint HTTP 429");
+        });
+        Run run = FeatureInvestigationAgent.run("Feature", planner, (d,state)->discovery(),
+            new Limits(4,20,2));
+        check(run.stop() == Stop.PLANNER_ERROR, "API failure cannot become fallback");
+        check(calls.get() == 1, "Transport failures should not trigger selection retries");
+        check(run.state().history().isEmpty(), "No tool should run after a model API failure");
+        check(run.state().unknowns().stream().anyMatch(u -> u.contains("HTTP 429")),
+            "A safe transport failure category should appear in unknowns");
+    }
+
+    private static void permitsAutomaticFinishOnlyAtEnd() throws Exception {
+        var step = new ActionRecord(Action.DISCOVER_ENTRIES, "", Outcome.NO_RESULT, 0, "Done");
+        var ended = new Snapshot("Feature", Map.of(), List.of(), List.of(), List.of(step), 2);
+        var calls = new AtomicInteger();
+        var planner = new ModelInvestigationPlanner((system,input) -> {
+            calls.incrementAndGet();
+            throw new IllegalStateException("No model call expected");
+        });
+        Decision choice = planner.choose(ended);
+        check(choice.action() == Action.FINISH && calls.get() == 0,
+            "Unambiguous FINISH should not require an API request");
     }
 
     private static void check(boolean value, String message) {
