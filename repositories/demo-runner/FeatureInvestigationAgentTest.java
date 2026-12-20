@@ -24,7 +24,8 @@ public final class FeatureInvestigationAgentTest {
         reportsTransportFailureWithoutFallback();
         permitsAutomaticFinishOnlyAtEnd();
         retriesIncompleteModelReplyOnce();
-        System.out.println("PASS bounded investigation safety and planning contracts (16 groups)");
+        reportsCategorized429WithoutToolCalls();
+        System.out.println("PASS bounded investigation safety and planning contracts (17 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -286,6 +287,23 @@ public final class FeatureInvestigationAgentTest {
             "Truncated model reply should be retried once");
         check(answer.reason().startsWith("MODEL_RETRY_ACCEPTED:"),
             "Recovered incomplete reply should remain visible in audit");
+    }
+
+    private static void reportsCategorized429WithoutToolCalls() {
+        var planner = new ModelInvestigationPlanner((system, input) -> {
+            throw LlmEvidenceAssistant.apiError(429,
+                "{\"error\":{\"code\":\"credit_balance_exhausted\","
+                + "\"message\":\"never include private server text\"}}");
+        });
+        Run run = FeatureInvestigationAgent.run("Feature", planner,
+            (decision, state) -> { throw new AssertionError("No tool should execute"); },
+            new Limits(4, 10, 2));
+        check(run.stop() == Stop.PLANNER_ERROR, "Quota 429 must stop, not fall back");
+        check(run.state().unknowns().stream().anyMatch(u ->
+            u.contains("HTTP 429 [credit_balance_exhausted]")),
+            "Safe quota failure category must reach the CLI report");
+        check(run.state().unknowns().stream().noneMatch(u -> u.contains("private server text")),
+            "Raw API message must not appear in the report");
     }
 
     private static void check(boolean value, String message) {
