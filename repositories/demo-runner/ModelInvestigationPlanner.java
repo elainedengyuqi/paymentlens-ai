@@ -60,7 +60,12 @@ public final class ModelInvestigationPlanner implements Planner {
                     + firstRejection + "). Choose ONE exact ACTION|ID pair in AVAILABLE STEPS."
                     + " Do not repeat the previous invalid answer.");
             try {
-                return parseSelection(response, available);
+                Decision selected = parseSelection(response, available);
+                if (attempt == 0) return selected;
+                String reason = "MODEL_RETRY_ACCEPTED: corrected after " + firstRejection
+                    + "; model reason: " + selected.reason();
+                if (reason.length() > 400) reason = reason.substring(0, 400);
+                return new Decision(selected.action(), selected.evidenceId(), reason);
             } catch (InvalidSelection bad) {
                 if (firstRejection == null) firstRejection = bad.rejection;
                 if (attempt == 1) {
