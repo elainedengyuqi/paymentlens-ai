@@ -388,3 +388,24 @@ The feature selectors are **currently supplied explicitly**; neither the model
 nor the source analyzer verifies actual production routing. Model reliability,
 investigation cost, prompt-injection resistance and comparison with a generic
 coding agent require further blind evaluation. No real LLM call runs in CI.
+
+### Recovering from an invalid LLM planner choice
+
+A late multi-round model reply may pick a step no longer in `AVAILABLE STEPS`
+or violate the required one-line protocol. The planner rejects that reply,
+makes **one** corrective retry and still enforces the exact-symbol agenda.
+If both replies are invalid, the next allowed step runs as a visibly labeled
+**PLANNER_FALLBACK**, never represented as an autonomous model decision.
+A successfully corrected selection is labeled **MODEL_RETRY_ACCEPTED**.
+Both are counted in the CLI's `LLM decision reliability` section.
+
+Transport/API errors (for example HTTP 429) still stop with `PLANNER_ERROR`
+and a safe error category; these are not converted into deterministic steps.
+When `FINISH` is the only remaining choice no extra LLM call is required.
+This protects progress and traceability, NOT actual runtime readiness.
+
+Offline regression of an invalid model selection after 14 steps:
+
+```bash
+java -cp out com.paymentlens.demo.PlannerRecoveryTest
+```
