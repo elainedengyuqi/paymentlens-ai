@@ -19,7 +19,9 @@ public final class FeatureInvestigationAgentTest {
         validatesModelProtocol();
         validatesPerFindingAgenda();
         refusesDerivedEvidenceTarget();
-        System.out.println("PASS bounded investigation safety and planning contracts (11 groups)");
+        acceptsCompletedChecksWithNoNewEvidence();
+        stillStopsRepeatedUnsupportedTools();
+        System.out.println("PASS bounded investigation safety and planning contracts (13 groups)");
     }
     private static Evidence evidence(String symbol, boolean candidate) {
         return new Evidence(null, Level.CONDITIONAL, "Candidate " + symbol, "",
@@ -181,6 +183,46 @@ public final class FeatureInvestigationAgentTest {
             new ToolResult(Outcome.FOUND, List.of(evidence("pkg.Derived#only", false)),
                 List.of(), List.of()), new Limits(3,10,2));
         check(run.stop() == Stop.INVALID_ACTION, "Derived evidence must not be accepted as a target");
+    }
+
+    /** Regression: shared route/config facts can be reported for distinct input checks. */
+    private static void acceptsCompletedChecksWithNoNewEvidence() {
+        var planner = new FeatureInvestigationCli.BaselinePlanner();
+        var sharedFact = evidence("pkg.Shared#lookup", false);
+        Tools tools = (decision, state) -> switch (decision.action()) {
+            case DISCOVER_ENTRIES -> discovery();
+            case SEEK_COUNTEREVIDENCE -> new ToolResult(Outcome.INCONCLUSIVE,
+                List.of(), List.of(), List.of());
+            default -> new ToolResult(Outcome.FOUND, List.of(sharedFact),
+                List.of(), List.of());
+        };
+        Run run = FeatureInvestigationAgent.run("Feature", planner, tools,
+            new Limits(9, 20, 2));
+        check(run.stop() == Stop.FINISHED,
+            "Shared evidence must not cause STALLED: " + run.stop());
+        check(run.state().history().size() == 6,
+            "Four analysis tools and a countercheck should execute");
+        check(run.state().history().stream().filter(h -> h.added() == 0).count() >= 3,
+            "Regression needs repeated source evidence with zero new facts");
+        check(run.state().history().stream().anyMatch(h -> h.action() ==
+            Action.SEEK_COUNTEREVIDENCE && h.outcome() == Outcome.INCONCLUSIVE),
+            "Countercheck never reached");
+        check(run.counterchecksOutstanding().isEmpty(), "Countercheck missing");
+    }
+
+    /** UNKNOWN means a tool could not perform a check, not a conclusive empty search. */
+    private static void stillStopsRepeatedUnsupportedTools() {
+        Tools tools = (decision, state) -> decision.action() == Action.DISCOVER_ENTRIES
+            ? discovery() : ToolResult.unknown("Unsupported source inspection");
+        Run run = FeatureInvestigationAgent.run("Feature",
+            new FeatureInvestigationCli.BaselinePlanner(), tools,
+            new Limits(9, 20, 2));
+        check(run.stop() == Stop.STALLED,
+            "Consecutive unavailable tools should still stop investigation");
+        check(run.state().history().stream().filter(h -> h.outcome() == Outcome.UNKNOWN).count() == 2,
+            "Stall limit must apply to missing tool coverage");
+        check(!run.counterchecksOutstanding().isEmpty(),
+            "Unsupported checks must not certify a prerequisite");
     }
 
     private static void check(boolean value, String message) {
