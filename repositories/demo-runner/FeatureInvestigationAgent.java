@@ -190,7 +190,7 @@ public final class FeatureInvestigationAgent {
         if (!(error instanceof java.io.IOException)) return "";
         String message = error.getMessage();
         if (message == null) return "";
-        if (message.matches("Model endpoint HTTP [0-9]{3}"))
+        if (message.matches("Model endpoint HTTP [0-9]{3}( \\[(?:rate_limit_exceeded|insufficient_quota|credit_balance_exhausted|organization_usage_limit_exceeded|organization_spend_limit_exceeded|project_spend_limit_exceeded|api_key_spend_limit_exceeded|unclassified_429)\\])?"))
             return " (" + message + ")";
         if (java.util.Set.of("Incomplete model response", "Missing output_text",
                 "Malformed model JSON").contains(message))
