@@ -57,6 +57,33 @@ public final class LlmEvidenceAssistantTest {
             LlmEvidenceAssistant.outputText("{\"status\":\"incomplete\",\"output\":[]}");
             throw new AssertionError("accepted incomplete");
         } catch (IOException ok) {}
+        check(LlmEvidenceAssistant.apiError(429,
+            "{\"error\":{\"type\":\"insufficient_quota\",\"code\":\"credit_balance_exhausted\","
+            + "\"message\":\"secret raw response must not appear\"}}").getMessage()
+            .equals("Model endpoint HTTP 429 [credit_balance_exhausted]"),
+            "Exhausted prepaid credit must be distinguished from rate limiting");
+        check(LlmEvidenceAssistant.apiError(429,
+            "{\"error\":{\"code\":\"rate_limit_exceeded\",\"type\":\"rate_limit_error\"}}")
+            .getMessage().equals("Model endpoint HTTP 429 [rate_limit_exceeded]"),
+            "Temporary rate limit category missing");
+        check(LlmEvidenceAssistant.apiError(429,
+            "{\"error\":{\"code\":\"project_spend_limit_exceeded\"}}")
+            .getMessage().contains("project_spend_limit_exceeded"),
+            "Configured project limit category missing");
+        check(LlmEvidenceAssistant.apiError(429,
+            "{\"error\":{\"type\":\"insufficient_quota\",\"code\":null}}")
+            .getMessage().equals("Model endpoint HTTP 429 [insufficient_quota]"),
+            "Broad quota category missing");
+        check(LlmEvidenceAssistant.apiError(429,
+            "{\"error\":{\"code\":\"malicious_raw_text\",\"message\":\"sensitive content\"}}")
+            .getMessage().equals("Model endpoint HTTP 429 [unclassified_429]"),
+            "Untrusted or unknown API error codes must not be printed");
+        check(LlmEvidenceAssistant.apiError(429, "bad-json")
+            .getMessage().equals("Model endpoint HTTP 429 [unclassified_429]"),
+            "Malformed response must remain safe");
+        check(LlmEvidenceAssistant.apiError(401, "{\"error\":{\"message\":\"secret\"}}")
+            .getMessage().equals("Model endpoint HTTP 401"),
+            "Non-429 failures must not echo raw server responses");
         check(LlmEvidenceAssistant.explain("Unknown requirement",
             new Retrieval(List.of(),List.of()),(a,b)->{throw new AssertionError("unexpected call");})
             .contains("No relevant code evidence"),"no evidence fail closed");
