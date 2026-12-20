@@ -62,6 +62,17 @@ public final class FeatureInvestigationCli {
             System.out.println("- Action: " + step.action() + " " + step.evidenceId()
                 + " => " + step.outcome() + " (" + step.added() + " new evidence)"
                 + " | why: " + step.reason());
+        if (ai) {
+            long correctiveRetries = run.state().history().stream()
+                .filter(step -> step.reason().startsWith("MODEL_RETRY_ACCEPTED:")).count();
+            long deterministicFallbacks = run.state().history().stream()
+                .filter(step -> step.reason().startsWith("PLANNER_FALLBACK:")).count();
+            System.out.println("\n## LLM decision reliability");
+            System.out.println("- Corrected model selections: " + correctiveRetries);
+            System.out.println("- Clearly labeled deterministic planner fallbacks: "
+                + deterministicFallbacks);
+            System.out.println("- Model failures are not proof of missing code prerequisites.");
+        }
         System.out.println("\n## Evidence (source facts are not runtime guarantees)\n");
         run.state().evidence().forEach((id,e)-> System.out.println("- " + id + " ["
             + e.level() + (e.candidate() ? ", POTENTIAL PREREQUISITE" : "")
