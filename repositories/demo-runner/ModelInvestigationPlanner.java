@@ -19,7 +19,8 @@ public final class ModelInvestigationPlanner implements Planner {
     /** Safe error category: never retain or print raw model output. */
     private enum Rejection {
         EMPTY_RESPONSE, OVERSIZE_RESPONSE, MULTILINE_RESPONSE, INVALID_FORMAT,
-        UNKNOWN_ACTION, INVALID_TARGET, INVALID_REASON, NOT_AVAILABLE
+        UNKNOWN_ACTION, INVALID_TARGET, INVALID_REASON, NOT_AVAILABLE,
+        INCOMPLETE_MODEL_RESPONSE, MISSING_MODEL_OUTPUT
     }
     private static final class InvalidSelection extends IllegalArgumentException {
         final Rejection rejection;
@@ -54,11 +55,25 @@ public final class ModelInvestigationPlanner implements Planner {
         String prompt = context(state, available);
         Rejection firstRejection = null;
         for (int attempt = 0; attempt < 2; attempt++) {
-            String response = model.complete(INSTRUCTIONS,
-                attempt == 0 ? prompt : prompt
-                    + "\nCORRECTIVE RETRY: Previous response rejected ("
-                    + firstRejection + "). Choose ONE exact ACTION|ID pair in AVAILABLE STEPS."
-                    + " Do not repeat the previous invalid answer.");
+            String response;
+            try {
+                response = model.complete(INSTRUCTIONS,
+                    attempt == 0 ? prompt : prompt
+                        + "\nCORRECTIVE RETRY: Previous response rejected ("
+                        + firstRejection + "). Choose ONE exact ACTION|ID pair in AVAILABLE STEPS."
+                        + " Do not repeat the previous invalid answer.");
+            } catch (java.io.IOException incomplete) {
+                // Distinguish a truncated/incomplete model reply from HTTP failures.
+                // HTTP 429, auth, network and other I/O failures must propagate.
+                String message = incomplete.getMessage();
+                if (attempt == 0 && ("Incomplete model response".equals(message)
+                    || "Missing output_text".equals(message))) {
+                    firstRejection = "Incomplete model response".equals(message)
+                        ? Rejection.INCOMPLETE_MODEL_RESPONSE : Rejection.MISSING_MODEL_OUTPUT;
+                    continue;
+                }
+                throw incomplete;
+            }
             try {
                 Decision selected = parseSelection(response, available);
                 if (attempt == 0) return selected;
