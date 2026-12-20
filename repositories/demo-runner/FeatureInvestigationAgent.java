@@ -148,10 +148,12 @@ public final class FeatureInvestigationAgent {
                 ledger.size()-before, decision.reason()));
             if (result.outcome() == Outcome.UNKNOWN)
                 unknowns.add("Tool coverage unavailable or unsupported: " + decision.action());
-            boolean progress = ledger.size() > before ||
-                result.questions().stream().anyMatch(q -> !state.questions().contains(q)) ||
-                result.unknowns().stream().anyMatch(q -> !state.unknowns().contains(q));
-            stalled = progress ? 0 : stalled+1;
+            // A new, supported investigation step is progress even if its evidence
+            // duplicates another finding's source facts. Shared routes and config
+            // lookups commonly yield zero NEW ledger entries for distinct inputs.
+            // Count only unavailable/unsupported tools toward the stall guard;
+            // unique actions and the overall action budget already bound the loop.
+            stalled = result.outcome() == Outcome.UNKNOWN ? stalled+1 : 0;
             if (stalled >= limits.stalls()) {
                 unknowns.add("Investigation stalled");
                 return end(requirement, ledger, questions, unknowns, history,
