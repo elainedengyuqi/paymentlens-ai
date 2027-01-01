@@ -39,7 +39,8 @@ public final class BlindEvaluationCli {
     record Score(int tp, int fp, int fn) {}
     record CaseResult(CaseSpec spec, Set<String> predicted, int unparsed,
                       Score score, Set<String> firstVerify, Score firstVerifyScore,
-                      int unparsedFirstVerify, Stop stop, int actions, int counterchecks,
+                      int unparsedFirstVerify, SourceCitationAudit.Count citations,
+                      Stop stop, int actions, int counterchecks,
                       int counterchecksOutstanding, int modelCalls, long elapsedMs,
                       boolean hasUnknowns) {}
     record Suite(List<CaseResult> cases, boolean ai, String model) {
@@ -148,8 +149,8 @@ public final class BlindEvaluationCli {
             results.add(new CaseResult(item, Collections.unmodifiableSet(predicted),
                 unparsed, score(predicted, item.expectedHidden()),
                 firstTier.names(), score(firstTier.names(), item.expectedHidden()),
-                firstTier.unparsed(), run.stop(),
-                run.state().history().size(), counterchecks,
+                firstTier.unparsed(), SourceCitationAudit.check(item.root(), run),
+                run.stop(), run.state().history().size(), counterchecks,
                 run.counterchecksOutstanding().size(), calls.get(),
                 (System.nanoTime()-started)/1_000_000L,
                 !run.state().unknowns().isEmpty()));
@@ -211,10 +212,11 @@ public final class BlindEvaluationCli {
             .append("**Scope:** Java source-only candidate discovery. Labels are isolated from ")
             .append("model prompts and analyzed source fixtures. These scores do NOT establish ")
             .append("a runtime defect rate, business impact, or production readiness.\n\n")
-            .append("| Case | Kind | All candidates | First verify | Priority labels | Candidate TP/FP/FN | First-verify TP/FP/FN | Stop | Actions | LLM calls |\n")
+            .append("| Case | Kind | All candidates | First verify | Priority labels | Candidate TP/FP/FN | First-verify TP/FP/FN | Anchors V/M/I | Stop | Actions | LLM calls |\n")
             .append("|---|---|---|---|---|---|---|---|---:|---:|\n");
         int tp=0, fp=0, fn=0, ptp=0, pfp=0, pfn=0;
         int unparsed=0, unparsedFirst=0, incomplete=0, actions=0, modelCalls=0;
+        int validAnchors=0, missingAnchors=0, invalidAnchors=0;
         long ms=0;
         for (CaseResult item : suite.cases()) {
             tp += item.score().tp();
@@ -225,11 +227,15 @@ public final class BlindEvaluationCli {
             pfn += item.firstVerifyScore().fn();
             unparsed += item.unparsed();
             unparsedFirst += item.unparsedFirstVerify();
+            validAnchors += item.citations().addressable();
+            missingAnchors += item.citations().missing();
+            invalidAnchors += item.citations().invalid();
             actions += item.actions();
             modelCalls += item.modelCalls();
             ms += item.elapsedMs();
             if (item.stop() != Stop.FINISHED || item.counterchecksOutstanding() > 0
-                || item.unparsed() > 0 || item.unparsedFirstVerify() > 0) incomplete++;
+                || item.unparsed() > 0 || item.unparsedFirstVerify() > 0
+                || item.citations().invalid() > 0) incomplete++;
             out.append('|').append(item.spec().id()).append('|').append(item.spec().kind())
                 .append('|').append(join(item.predicted()))
                 .append('|').append(join(item.firstVerify()))
@@ -239,6 +245,9 @@ public final class BlindEvaluationCli {
                 .append('|').append(item.firstVerifyScore().tp()).append('/')
                 .append(item.firstVerifyScore().fp()).append('/')
                 .append(item.firstVerifyScore().fn())
+                .append('|').append(item.citations().addressable()).append('/')
+                .append(item.citations().missing()).append('/')
+                .append(item.citations().invalid())
                 .append('|').append(item.stop())
                 .append('|').append(item.actions())
                 .append('|').append(item.modelCalls()).append("|\n");
@@ -255,7 +264,14 @@ public final class BlindEvaluationCli {
             .append(" | TP/FP/FN ").append(ptp).append('/').append(pfp).append('/').append(pfn)
             .append(" | unparsed first-verify labels ").append(unparsedFirst)
             .append(". These are source-only **review-order** scores, not confirmed ")
-            .append("defect severity or a guarantee of prioritization quality.\n\n**Operations:** ").append(actions).append(" actions, ")
+            .append("defect severity or a guarantee of prioritization quality.")
+            .append("\n\n**Source anchor location audit:** ")
+            .append(validAnchors).append(" addressable / ")
+            .append(missingAnchors).append(" unanchored / ")
+            .append(invalidAnchors).append(" invalid file-or-line references. ")
+            .append("This checks whether a source location exists, NOT whether ")
+            .append("the cited code logically supports the business claim.")
+            .append("\n\n**Operations:** ").append(actions).append(" actions, ")
             .append(modelCalls).append(" logical LLM calls, ")
             .append(ms).append(" ms cumulative wall time (includes analysis; not API billing).\n\n")
             .append("**Interpretation:** Other discovered inputs are counted as false positives ")
