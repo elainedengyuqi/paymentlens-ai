@@ -57,6 +57,12 @@ public final class PaymentLensWebServerTest {
                 .contains("API credentials"), "401 diagnostic");
             check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Model endpoint HTTP 429"))
                 .contains("quota"), "429 diagnostic");
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException(
+                "Model endpoint HTTP 429 [RESOURCE_EXHAUSTED]")).contains("quota"),
+                "Gemini quota diagnostic");
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException(
+                "Model endpoint HTTP 403 [PERMISSION_DENIED]")).contains("permissions"),
+                "Gemini API permission diagnostic");
             check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
                 .contains("formatting"), "model output diagnostic");
             check(!PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
