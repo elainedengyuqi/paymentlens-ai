@@ -76,6 +76,8 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.PrerequisiteConfigurationEvidenceTest
       - name: Test optional LLM integration offline without API key
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.LlmEvidenceAssistantTest
+      - name: Test Gemini provider selection and local mock HTTP without API key
+        run: java --add-modules jdk.httpserver -cp out com.paymentlens.demo.GeminiGenerateContentClientTest
 
       - name: Test bounded investigation decision and evidence gates
         run: java -cp out com.paymentlens.demo.FeatureInvestigationAgentTest
