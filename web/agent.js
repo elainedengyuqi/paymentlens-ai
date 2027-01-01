@@ -6,7 +6,7 @@
   'use strict';
 
   const byId = (id) => document.getElementById(id);
-  const requirement = byId('requirement');
+  const requirement = byId('agentRequirement');
   const sourceSet = byId('agentSourceSet');
   const market = byId('agentMarket');
   const paymentType = byId('agentPaymentType');
