@@ -89,6 +89,8 @@ jobs:
         run: java -cp out com.paymentlens.demo.PlannerRecoveryTest
       - name: Test quiet dependency graph library and verbose diagnostic CLI
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.DependencyGraphBuilderOutputTest
+      - name: Test explicit selector-role mappings and cross-domain refund prerequisites
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RouteSelectorRolesTest
       - name: Test blind benchmark scoring and isolated refund fixture
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCliTest
       - name: Run offline blind benchmark baseline and negative controls
