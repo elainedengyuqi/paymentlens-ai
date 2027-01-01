@@ -17,7 +17,8 @@ public final class GeminiGenerateContentClientTest {
         providerSelection();
         parsingAndFailures();
         localHttpContract();
-        System.out.println("PASS Gemini/OpenAI selection, safe Gemini responses and local HTTP request");
+        transient503RetryContract();
+        System.out.println("PASS Gemini/OpenAI selection, safe Gemini responses, 503 retry and local HTTP request");
     }
 
     private static void providerSelection() {
@@ -123,6 +124,53 @@ public final class GeminiGenerateContentClientTest {
             expectIOException(() -> client.complete("Choose action", "Source requirement"),
                 "HTTP 429 must stop without automatic paid requests");
             check(count.get() == 2, "Unexpected network retries");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** 503 is retried at most once; two repeated 503s fail without a third request. */
+    private static void transient503RetryContract() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress(
+            InetAddress.getLoopbackAddress(), 0), 0);
+        AtomicInteger recoveredCalls = new AtomicInteger();
+        AtomicInteger failedCalls = new AtomicInteger();
+        server.createContext("/recover", exchange -> {
+            int count = recoveredCalls.incrementAndGet();
+            String body = count == 1
+                ? "{\"error\":{\"status\":\"UNAVAILABLE\",\"message\":\"do not expose\"}}"
+                : "{\"candidates\":[{\"finishReason\":\"STOP\","
+                    + "\"content\":{\"parts\":[{\"text\":\"DISCOVER_ENTRIES|-|Start\"}]}}]}";
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(count == 1 ? 503 : 200, bytes.length);
+            try (var out = exchange.getResponseBody()) { out.write(bytes); }
+        });
+        server.createContext("/fail", exchange -> {
+            failedCalls.incrementAndGet();
+            byte[] bytes = "{\"error\":{\"status\":\"UNAVAILABLE\"}}"
+                .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(503, bytes.length);
+            try (var out = exchange.getResponseBody()) { out.write(bytes); }
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            var recovered = new GeminiGenerateContentClient("test-key",
+                "gemini-test", URI.create(base + "/recover"));
+            check(recovered.complete("Choose action", "source facts")
+                .equals("DISCOVER_ENTRIES|-|Start"),
+                "One bounded 503 retry should recover when capacity returns");
+            check(recoveredCalls.get() == 2, "Expected exactly two requests on 503 recovery");
+            var failed = new GeminiGenerateContentClient("test-key",
+                "gemini-test", URI.create(base + "/fail"));
+            try {
+                failed.complete("Choose action", "source facts");
+                throw new AssertionError("Repeated 503 must not be treated as successful");
+            } catch (IOException expected) {
+                check("Model endpoint HTTP 503 [UNAVAILABLE]".equals(expected.getMessage()),
+                    "Safe 503 category must be preserved");
+            }
+            check(failedCalls.get() == 2, "Repeated 503 must stop after one retry");
         } finally {
             server.stop(0);
         }
