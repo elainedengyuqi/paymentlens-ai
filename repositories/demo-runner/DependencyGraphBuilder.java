@@ -49,21 +49,27 @@ public class DependencyGraphBuilder {
         Path root = args.length == 0
             ? Path.of("repositories")
             : Path.of(args[0]);
-        new DependencyGraphBuilder().analyze(root);
+        // Explicit CLI use retains detailed graph output for debugging.
+        new DependencyGraphBuilder().analyze(root, true);
     }
 
+    /** Library callers need graph data, not tens of thousands of diagnostic lines. */
     public GraphAnalysis analyze(Path requestedRoot) {
+        return analyze(requestedRoot, false);
+    }
+
+    private GraphAnalysis analyze(Path requestedRoot, boolean printDetail) {
         Path root = requestedRoot.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) {
             System.err.println("Repository root is not a directory: " + root);
-            printSummary(0, List.of(), List.of());
+            if (printDetail) printSummary(0, List.of(), List.of());
             return new GraphAnalysis(List.of(), List.of());
         }
 
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             System.err.println("No system Java compiler is available. Run this builder with a JDK.");
-            printSummary(0, List.of(), List.of());
+            if (printDetail) printSummary(0, List.of(), List.of());
             return new GraphAnalysis(List.of(), List.of());
         }
 
@@ -72,12 +78,14 @@ public class DependencyGraphBuilder {
         // that semantic analysis cannot resolve.
         Path classpath = classpathDirectory(root);
 
-        System.out.println("Repository root: " + root);
-        System.out.println("Classpath: " + (classpath == null ? "(none)" : classpath));
-        System.out.println();
+        if (printDetail) {
+            System.out.println("Repository root: " + root);
+            System.out.println("Classpath: " + (classpath == null ? "(none)" : classpath));
+            System.out.println();
+        }
 
         if (sources.isEmpty()) {
-            printSummary(0, List.of(), List.of());
+            if (printDetail) printSummary(0, List.of(), List.of());
             return new GraphAnalysis(List.of(), List.of());
         }
 
@@ -128,13 +136,15 @@ public class DependencyGraphBuilder {
             }
             List<Invocation> invocationResult = List.copyOf(invocations);
             List<FieldAccess> fieldResult = List.copyOf(fieldAccesses);
-            printReport(invocationResult, fieldResult);
-            printSummary(parsedUnits.size(), invocationResult, fieldResult);
+            if (printDetail) {
+                printReport(invocationResult, fieldResult);
+                printSummary(parsedUnits.size(), invocationResult, fieldResult);
+            }
             return new GraphAnalysis(invocationResult, fieldResult);
         } catch (IOException | RuntimeException exception) {
             System.err.println("Analysis failed: " + exception.getMessage());
             System.err.println("No dependency edges were inferred from the failed analysis.");
-            printSummary(0, List.of(), List.of());
+            if (printDetail) printSummary(0, List.of(), List.of());
             return new GraphAnalysis(List.of(), List.of());
         }
     }
