@@ -87,3 +87,7 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FindingDrivenInvestigationTest
       - name: Test late-step invalid model selection recovery without API calls
         run: java -cp out com.paymentlens.demo.PlannerRecoveryTest
+      - name: Test blind benchmark scoring and isolated refund fixture
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCliTest
+      - name: Run offline blind benchmark baseline and negative controls
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCli
