@@ -447,9 +447,15 @@ Gemini uses `POST /v1beta/models/{model}:generateContent` with
 tokens. Responses must complete normally; token-truncated and blocked
 responses are rejected. Provider HTTP error categories are strictly
 allowlisted, no free-form server error text or keys are printed, and quota
-errors are not retried. An explicit model-selection retry remains limited
-to one for invalid replies. Both AI paths still submit limited, authorized
-source evidence to the selected external provider.
+errors are not retried. **Gemini HTTP 503 UNAVAILABLE**, which Google
+documents as temporary serving overload, receives **at most one** transparent
+retry with a short jittered backoff. The retry is printed to stderr; a second
+503 stops with PLANNER_ERROR rather than silently switching models. This can
+result in two Gemini requests for one logical model decision (and may count
+toward your usage limits). HTTP 401, 403 and 429 do not trigger this retry.
+An explicit model-selection retry remains limited to one for invalid replies.
+Both AI paths still submit limited, authorized source evidence to the
+selected external provider.
 
 **Free-tier eligibility / supported model access / rate limits depend on the
 Google AI Studio project and are not guaranteed** just by possessing a key.
