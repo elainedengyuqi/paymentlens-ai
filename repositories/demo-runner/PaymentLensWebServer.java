@@ -22,6 +22,7 @@ public final class PaymentLensWebServer {
     private static final int MAX_INPUT_BYTES = 8_192;
     private static final Path HTML = Path.of("web", "index.html");
     private static final Path REPORT_JS = Path.of("web", "report.js");
+    private static final Path AGENT_JS = Path.of("web", "agent.js");
 
     private PaymentLensWebServer() {}
 
@@ -35,7 +36,8 @@ public final class PaymentLensWebServer {
 
     /** Package-visible for local HTTP integration tests. */
     static HttpServer createServer(int port) throws IOException {
-        if (!Files.isRegularFile(HTML) || !Files.isRegularFile(REPORT_JS)) {
+        if (!Files.isRegularFile(HTML) || !Files.isRegularFile(REPORT_JS)
+            || !Files.isRegularFile(AGENT_JS)) {
             throw new IOException("Missing web/index.html. Run from the repository root.");
         }
         // Analyze once per server start; requests never alter or execute repository code.
@@ -51,6 +53,8 @@ public final class PaymentLensWebServer {
             String path = exchange.getRequestURI().getPath();
             if ("/report.js".equals(path)) {
                 send(exchange, 200, "application/javascript", Files.readString(REPORT_JS, StandardCharsets.UTF_8));
+            } else if ("/agent.js".equals(path)) {
+                send(exchange, 200, "application/javascript", Files.readString(AGENT_JS, StandardCharsets.UTF_8));
             } else if ("/".equals(path)) {
                 send(exchange, 200, "text/html", Files.readString(HTML, StandardCharsets.UTF_8));
             } else {
@@ -100,6 +104,91 @@ public final class PaymentLensWebServer {
                 send(exchange, 502, "text/plain", aiFailureMessage(exception));
             }
         });
+        // Full bounded investigation Agent, separate from the legacy short AI
+        // interpretation endpoint. Source roots are fixed demo allowlist values.
+        server.createContext("/api/investigate", exchange -> {
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                send(exchange, 405, "text/plain", "Method not allowed");
+                return;
+            }
+            String mime = exchange.getRequestHeaders().getFirst("Content-Type");
+            if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).startsWith("application/json")) {
+                send(exchange, 415, "text/plain", "JSON request required");
+                return;
+            }
+            String origin = exchange.getRequestHeaders().getFirst("Origin");
+            String localPort = Integer.toString(server.getAddress().getPort());
+            if (origin != null && !origin.equals("http://127.0.0.1:" + localPort)
+                && !origin.equals("http://localhost:" + localPort)) {
+                send(exchange, 403, "text/plain", "Cross-origin request not allowed");
+                return;
+            }
+            byte[] data = exchange.getRequestBody().readNBytes(MAX_INPUT_BYTES + 1);
+            if (data.length > MAX_INPUT_BYTES) {
+                send(exchange, 413, "text/plain", "Request exceeds local size limit");
+                return;
+            }
+            Object parsed;
+            try { parsed = SimpleJson.parse(new String(data, StandardCharsets.UTF_8)); }
+            catch (RuntimeException malformed) {
+                send(exchange, 400, "text/plain", "Invalid JSON request");
+                return;
+            }
+            if (!(parsed instanceof java.util.Map<?,?> body)
+                || !(body.get("requirement") instanceof String requirement)
+                || requirement.isBlank() || requirement.length() > 4000
+                || !(body.get("sourceSet") instanceof String sourceSet)
+                || !java.util.Set.of("payments", "refunds").contains(sourceSet)
+                || !(body.get("useAi") instanceof Boolean useAi)) {
+                send(exchange, 400, "text/plain", "Invalid investigation request");
+                return;
+            }
+            String market = limitedSelector(body.get("market"));
+            String paymentType = limitedSelector(body.get("paymentType"));
+            if (market == null || paymentType == null) {
+                send(exchange, 400, "text/plain", "Market and type must be 1-32 alphanumeric characters");
+                return;
+            }
+            if (useAi && (!"true".equalsIgnoreCase(System.getenv("PAYMENTLENS_LLM_ENABLED"))
+                || !ModelProvider.isConfigured(System.getenv()))) {
+                send(exchange, 503, "text/plain",
+                    "Gemini/LLM planning is disabled on this server. Enable it explicitly.");
+                return;
+            }
+            try {
+                Path sourceRoot = sourceSet.equals("refunds")
+                    ? Path.of("evaluation/fixtures/refunds") : Path.of("repositories");
+                FeatureRouteApplicability.SelectorRoles roles = sourceSet.equals("refunds")
+                    ? FeatureRouteApplicability.readSelectorRoles(sourceRoot.resolve("route-selectors.tsv"))
+                    : FeatureRouteApplicability.SelectorRoles.empty();
+                var context = new FeatureRouteApplicability.FeatureContext(
+                    market, paymentType, roles);
+                String revision = FeatureInvestigationCli.readRevision(sourceRoot);
+                FeatureInvestigationAgent.Planner planner;
+                String mode;
+                if (useAi) {
+                    var chosen = ModelProvider.fromEnvironment(System.getenv());
+                    planner = new ModelInvestigationPlanner(chosen.client()::complete);
+                    mode = "LLM planner [" + chosen.provider() + " / " + chosen.model() + "]";
+                } else {
+                    planner = new FeatureInvestigationCli.BaselinePlanner();
+                    mode = "deterministic baseline";
+                }
+                var run = FeatureInvestigationAgent.run(requirement, planner,
+                    new FeatureInvestigationTools(sourceRoot, revision, context),
+                    FeatureInvestigationAgent.Limits.defaults());
+                send(exchange, 200, "application/json",
+                    InvestigationReportV2.toJson(run, context, revision, mode));
+            } catch (IllegalArgumentException badConfiguration) {
+                send(exchange, 400, "text/plain", "Local investigation configuration is invalid");
+            } catch (IOException io) {
+                send(exchange, 500, "text/plain", "Source fixture configuration unavailable");
+            } catch (RuntimeException error) {
+                // No stack traces, file contents, secrets or raw LLM responses in HTTP output.
+                System.err.println("Local investigation failed: " + error.getClass().getSimpleName());
+                send(exchange, 500, "text/plain", "Local investigation failed");
+            }
+        });
         server.createContext("/api/analyze", exchange -> {
             if (!"POST".equals(exchange.getRequestMethod())) {
                 send(exchange, 405, "text/plain", "Method not allowed");
@@ -137,6 +226,12 @@ public final class PaymentLensWebServer {
             }
         });
         return server;
+    }
+
+    private static String limitedSelector(Object value) {
+        if (!(value instanceof String text) || !text.matches("[A-Za-z0-9_-]{1,32}"))
+            return null;
+        return text;
     }
 
     static String aiFailureMessage(Exception error) {
