@@ -83,35 +83,24 @@
     .agent-loading {padding:22px;background:#f0f6fe;border-radius:11px;color:#305d95;font-size:14px;}
     .agent-footnote {color:#7a8798;font-size:11px;line-height:1.6;overflow-wrap:anywhere;}
     @media(max-width:700px) {.agent-form{grid-template-columns:1fr 1fr;} .agent-form>div:first-child{grid-column:span 2;} .agent-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    .agent-panel {margin-top:28px;}
+    .agent-panel textarea {margin-top:4px;}
+    .legacy-tools {margin-top:27px;border:1px solid #dce5ef;padding:16px;background:#fff;border-radius:14px;}
+    .legacy-tools>summary {font-size:14px;font-weight:700;color:#486783;margin-bottom:4px;}
+    .legacy-tools>.panel {margin-top:20px;box-shadow:none;border-color:#e6edf5;}
   </style>
 </head>
 <body>
 <header><div class="logo">Payment<span>Lens</span> AI</div><div class="tag">Local Java MVP · Evidence-first</div></header>
 <main>
-  <h1>Understand payment change impacts with code evidence.</h1>
-  <p class="sub">Enter a business requirement. PaymentLens analyzes the fictional Java payment repositories and separates a supported impact finding from exploratory code candidates. Code-only analysis remains local; optional AI interpretation sends a small evidence sample to the configured external LLM only with your consent.</p>
-  <section class="panel">
-    <label for="requirement">Payment requirement</label>
-    <textarea id="requirement" maxlength="8000" placeholder="Describe a payment API or name validation change...">We are introducing VN IBFT Name Validation. Identify impacted components and risks.</textarea>
-    <div class="actions">
-      <button type="button" id="analyze">Analyze code evidence</button>
-      <button type="button" id="ai" class="example">Ask AI to interpret evidence</button>
-      <button type="button" class="example" id="known">VN name validation</button>
-      <button type="button" class="example" id="explore">Explore cityCode</button>
-      <span id="status" class="small" role="status" aria-live="polite">Uses live local Java analyzer evidence</span>
-    </div>
-    <p class="small">AI is optional and off by default. Clicking the AI button (when enabled on the server) sends your requirement and up to 12 short code evidence records to the configured LLM provider. Do not enter confidential or production banking data. AI explanations are unverified and may be incorrect.</p>
-    <section id="aiResult" class="result" hidden><h2>AI interpretation · requires human review</h2><pre id="aiReport" class="report"></pre></section>
-    <section id="result" class="result" hidden aria-live="polite">
-      <h2 id="resultTitle">Analysis report</h2>
-      <div id="structured"></div>
-      <pre id="report" class="report" hidden></pre>
-    </section>
-  </section>
+  <h1>Discover hidden dependencies behind business requirements.</h1>
+  <p class="sub">PaymentLens AI connects business requirements to Java source evidence, investigates upstream inputs and configuration assumptions, and identifies what still needs human validation. Try the fictional payments or refund case. AI planning is optional and explicitly enabled.</p>
   <section class="panel agent-panel" aria-labelledby="agentTitle">
     <div class="eyebrow">Agent investigation · Report V2</div>
     <h2 id="agentTitle">Find hidden prerequisites across source components</h2>
     <p class="agent-intro">Use the full, bounded investigation Agent. Review source-backed candidates, input-contract signals, exact code evidence and the human validation plan. This feature is separate from the earlier lightweight impact explorer above.</p>
+    <label for="agentRequirement">Business requirement</label>
+    <textarea id="agentRequirement" maxlength="4000" placeholder="Describe a feature or change without spelling out its hidden dependencies...">Introduce beneficiary name validation for VN IBFT payments</textarea>
     <div class="agent-actions">
       <button type="button" class="example" id="agentPaymentExample">Try payment case</button>
       <button type="button" class="example" id="agentRefundExample">Try refund case</button>
@@ -141,6 +130,27 @@
       <div id="agentView"></div>
     </section>
   </section>
+  <details class="legacy-tools">
+    <summary>Earlier code evidence explorer · optional technical tool</summary>
+  <section class="panel">
+    <label for="requirement">Payment requirement</label>
+    <textarea id="requirement" maxlength="8000" placeholder="Describe a payment API or name validation change...">We are introducing VN IBFT Name Validation. Identify impacted components and risks.</textarea>
+    <div class="actions">
+      <button type="button" id="analyze">Analyze code evidence</button>
+      <button type="button" id="ai" class="example">Ask AI to interpret evidence</button>
+      <button type="button" class="example" id="known">VN name validation</button>
+      <button type="button" class="example" id="explore">Explore cityCode</button>
+      <span id="status" class="small" role="status" aria-live="polite">Uses live local Java analyzer evidence</span>
+    </div>
+    <p class="small">AI is optional and off by default. Clicking the AI button (when enabled on the server) sends your requirement and up to 12 short code evidence records to the configured LLM provider. Do not enter confidential or production banking data. AI explanations are unverified and may be incorrect.</p>
+    <section id="aiResult" class="result" hidden><h2>AI interpretation · requires human review</h2><pre id="aiReport" class="report"></pre></section>
+    <section id="result" class="result" hidden aria-live="polite">
+      <h2 id="resultTitle">Analysis report</h2>
+      <div id="structured"></div>
+      <pre id="report" class="report" hidden></pre>
+    </section>
+  </section>
+  </details>
   <div class="legend">
     <div><b>Evidence-backed</b><p>Every connected step must originate from an existing Java FlowFact with file and line evidence.</p></div>
     <div><b>Confidence preserved</b><p>Partial and unresolved provenance cannot be promoted to a confirmed source.</p></div>
