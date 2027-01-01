@@ -56,11 +56,23 @@ public final class GeminiGenerateContentClient implements LlmEvidenceAssistant.M
             .POST(HttpRequest.BodyPublishers.ofString(
                 requestBody(instructions, input), StandardCharsets.UTF_8))
             .build();
-        HttpResponse<String> response = http.send(request,
-            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200)
+        // Google documents 503 UNAVAILABLE as temporary serving overload.
+        // At most ONE retry per model call; all other errors (especially 429)
+        // fail immediately. Never silently switch models or providers.
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            HttpResponse<String> response = http.send(request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() == 200) return outputText(response.body());
+            if (response.statusCode() == 503 && attempt == 1) {
+                System.err.println("Gemini HTTP 503 [UNAVAILABLE]: one bounded retry (attempt 2/2).");
+                // Short jittered backoff avoids immediate synchronized retries.
+                Thread.sleep(java.util.concurrent.ThreadLocalRandom.current()
+                    .nextLong(700L, 1301L));
+                continue;
+            }
             throw apiError(response.statusCode(), response.body());
-        return outputText(response.body());
+        }
+        throw new IllegalStateException("Unreachable Gemini retry state");
     }
 
     static String requestBody(String instructions, String input) {
