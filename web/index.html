@@ -38,13 +38,58 @@
     .legend p {font-size:12px;color:#60748a;line-height:1.6;margin:6px 0 0;}
     footer {color:#77879a;font-size:12px;margin-top:24px;line-height:1.7;}
     @media (max-width:580px) {header {padding:18px 20px;} .panel {padding:17px;} main{margin-top:34px;} .summary-cards{grid-template-columns:1fr;} }
+    /* Investigation Agent v2 — scan-first, disclosure on demand. */
+    .agent-panel {margin-top:22px;}
+    .agent-intro {color:#657489;font-size:14px;line-height:1.65;max-width:840px;}
+    .agent-form {display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:13px;margin-top:22px;}
+    .agent-form label {font-size:12px;color:#495d77;display:block;margin-bottom:7px;}
+    .agent-form select,.agent-form input[type=text] {width:100%;height:43px;border:1px solid #cbd8e8;border-radius:9px;background:#fff;color:#17263c;padding:0 12px;font:inherit;font-size:14px;}
+    .agent-actions {display:flex;flex-wrap:wrap;align-items:center;gap:11px;margin:18px 0 8px;}
+    .agent-external {display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#3a506e;margin-top:15px;}
+    .agent-external input {accent-color:#2165b1;width:16px;height:16px;}
+    .agent-help {color:#667a94;font-size:12px;line-height:1.6;}
+    .agent-status-line {color:#42618c;font-size:13px;margin:14px 0 0;}
+    .agent-result-head {display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;}
+    .agent-result-title {margin:5px 0;font-size:23px;letter-spacing:-.03em;}
+    .agent-status-chip {padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700;}
+    .agent-status-chip.finished {background:#e7f5ee;color:#146846;}
+    .agent-status-chip.incomplete {background:#fff1dc;color:#955a15;}
+    .agent-caution {color:#68778c;font-size:13px;margin:9px 0 18px;line-height:1.6;}
+    .agent-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 26px;}
+    .agent-metric {border-radius:11px;border:1px solid #e1e9f2;background:#f8fafd;padding:14px;}
+    .agent-metric span {font-size:11px;color:#71839a;display:block;}
+    .agent-metric strong {font-size:24px;line-height:1.6;}
+    .agent-section-title {font-size:17px;margin:18px 0 13px;}
+    .agent-finding {border:1px solid #dce5ee;border-radius:13px;padding:20px;margin:13px 0;background:#fff;}
+    .agent-finding-top {display:flex;align-items:start;justify-content:space-between;gap:14px;flex-wrap:wrap;}
+    .agent-finding-top h5 {font-size:17px;line-height:1.4;margin:0;overflow-wrap:anywhere;}
+    .agent-priority {font-size:11px;white-space:nowrap;font-weight:750;border-radius:999px;padding:6px 9px;}
+    .agent-priority.input-review {background:#fff0d7;color:#865917;}
+    .agent-priority.context-review {background:#e8f0f9;color:#385e8b;}
+    .agent-explanation {color:#4f5f75;font-size:13px;line-height:1.7;}
+    .agent-source {color:#6b7c91;font-size:12px;overflow-wrap:anywhere;}
+    .agent-signal-row {display:flex;gap:7px;flex-wrap:wrap;margin:13px 0;}
+    .agent-signal {border:1px solid #dce6ef;border-radius:7px;background:#f6f9fd;padding:5px 7px;color:#49627e;font-size:11px;}
+    .agent-finding h6 {font-size:13px;margin:18px 0 6px;}
+    .agent-checks {padding-left:20px;margin:7px 0 10px;color:#4b6078;line-height:1.65;font-size:13px;}
+    .agent-checks li {margin-bottom:6px;}
+    .agent-details {border-top:1px solid #e3eaf2;padding-top:12px;margin-top:16px;}
+    .agent-details summary {font-size:13px;cursor:pointer;color:#2c5685;font-weight:700;}
+    .agent-evidence {border:1px solid #e5ecf3;border-radius:9px;margin:9px 0;padding:12px;background:#f8fafc;font-size:12px;}
+    .agent-evidence p {line-height:1.6;color:#304a67;overflow-wrap:anywhere;}
+    .agent-evidence code {font-size:11px;color:#657b92;overflow-wrap:anywhere;}
+    .agent-audit {padding-left:23px;color:#455b73;font-size:12px;line-height:1.7;overflow-wrap:anywhere;}
+    .agent-empty {padding:20px;border:1px dashed #ccd8e7;border-radius:11px;background:#f9fbfd;color:#5b6e85;line-height:1.6;font-size:13px;}
+    .agent-loading {padding:22px;background:#f0f6fe;border-radius:11px;color:#305d95;font-size:14px;}
+    .agent-footnote {color:#7a8798;font-size:11px;line-height:1.6;overflow-wrap:anywhere;}
+    @media(max-width:700px) {.agent-form{grid-template-columns:1fr 1fr;} .agent-form>div:first-child{grid-column:span 2;} .agent-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
   </style>
 </head>
 <body>
 <header><div class="logo">Payment<span>Lens</span> AI</div><div class="tag">Local Java MVP · Evidence-first</div></header>
 <main>
   <h1>Understand payment change impacts with code evidence.</h1>
-  <p class="sub">Enter a business requirement. PaymentLens analyzes the fictional Java payment repositories and separates a supported impact finding from exploratory code candidates. Code-only analysis remains local; optional AI interpretation sends a small evidence sample to OpenAI only with your consent.</p>
+  <p class="sub">Enter a business requirement. PaymentLens analyzes the fictional Java payment repositories and separates a supported impact finding from exploratory code candidates. Code-only analysis remains local; optional AI interpretation sends a small evidence sample to the configured external LLM only with your consent.</p>
   <section class="panel">
     <label for="requirement">Payment requirement</label>
     <textarea id="requirement" maxlength="8000" placeholder="Describe a payment API or name validation change...">We are introducing VN IBFT Name Validation. Identify impacted components and risks.</textarea>
@@ -55,12 +100,45 @@
       <button type="button" class="example" id="explore">Explore cityCode</button>
       <span id="status" class="small" role="status" aria-live="polite">Uses live local Java analyzer evidence</span>
     </div>
-    <p class="small">AI is optional and off by default. Clicking the AI button (when enabled on the server) sends your requirement and up to 12 short code evidence records to OpenAI. Do not enter confidential or production banking data. AI explanations are unverified and may be incorrect.</p>
+    <p class="small">AI is optional and off by default. Clicking the AI button (when enabled on the server) sends your requirement and up to 12 short code evidence records to the configured LLM provider. Do not enter confidential or production banking data. AI explanations are unverified and may be incorrect.</p>
     <section id="aiResult" class="result" hidden><h2>AI interpretation · requires human review</h2><pre id="aiReport" class="report"></pre></section>
     <section id="result" class="result" hidden aria-live="polite">
       <h2 id="resultTitle">Analysis report</h2>
       <div id="structured"></div>
       <pre id="report" class="report" hidden></pre>
+    </section>
+  </section>
+  <section class="panel agent-panel" aria-labelledby="agentTitle">
+    <div class="eyebrow">Agent investigation · Report V2</div>
+    <h2 id="agentTitle">Find hidden prerequisites across source components</h2>
+    <p class="agent-intro">Use the full, bounded investigation Agent. Review source-backed candidates, input-contract signals, exact code evidence and the human validation plan. This feature is separate from the earlier lightweight impact explorer above.</p>
+    <div class="agent-actions">
+      <button type="button" class="example" id="agentPaymentExample">Try payment case</button>
+      <button type="button" class="example" id="agentRefundExample">Try refund case</button>
+    </div>
+    <div class="agent-form">
+      <div>
+        <label for="agentSourceSet">Fictional repository set</label>
+        <select id="agentSourceSet"><option value="payments">Payments · VN IBFT</option><option value="refunds">Refunds · US manual review</option></select>
+      </div>
+      <div>
+        <label for="agentMarket">Market / region</label>
+        <input id="agentMarket" type="text" maxlength="32" value="VN" autocomplete="off">
+      </div>
+      <div>
+        <label for="agentPaymentType">Payment / action type</label>
+        <input id="agentPaymentType" type="text" maxlength="32" value="IBFT" autocomplete="off">
+      </div>
+    </div>
+    <label class="agent-external"><input id="agentUseAi" type="checkbox"> Use Gemini / configured external LLM for investigation planning</label>
+    <p class="agent-help">Unchecked: offline deterministic planner (no model calls). Checked: the local server must explicitly enable an LLM provider. The external model receives your requirement and selected source facts, potentially using multiple API calls. Use only fictional or authorized code and requirements.</p>
+    <div class="agent-actions">
+      <button type="button" id="agentRun">Run full investigation</button>
+      <button type="button" class="example" id="agentExport" disabled>Export JSON report</button>
+      <span id="agentStatus" class="agent-status-line" role="status" aria-live="polite">Choose a case and run source investigation</span>
+    </div>
+    <section id="agentResult" class="result" hidden aria-live="polite">
+      <div id="agentView"></div>
     </section>
   </section>
   <div class="legend">
@@ -71,6 +149,7 @@
   <footer>Portfolio prototype · Fictional VN IBFT workflow · No production banking systems or live NAPAS integration. External AI calls are optional and explicitly enabled. Run locally on 127.0.0.1.</footer>
 </main>
 <script src="/report.js"></script>
+<script src="/agent.js"></script>
 <script>
 (() => {
   const textarea = document.getElementById('requirement');
@@ -131,7 +210,7 @@
     const value = textarea.value.trim();
     if (!value) { status.textContent = 'Enter a requirement first.'; return; }
     if (value.length > 4000) { status.textContent = 'AI requests are limited to 4000 characters.'; return; }
-    if (!window.confirm('This will send your requirement and up to 12 short code evidence records to OpenAI. Continue only with fictional or authorized data?')) return;
+    if (!window.confirm('This will send your requirement and up to 12 short code evidence records to the configured LLM provider. Continue only with fictional or authorized data?')) return;
     aiButton.disabled = true;
     aiResult.hidden = false;
     aiReport.textContent = 'Requesting AI interpretation...';
