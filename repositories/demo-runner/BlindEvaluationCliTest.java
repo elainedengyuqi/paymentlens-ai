@@ -39,6 +39,16 @@ public final class BlindEvaluationCliTest {
         check(specs.stream().noneMatch(s -> s.root().resolve("benchmark.tsv").toFile().exists()),
             "Source fixture must not include evaluator ground truth");
 
+        var tier = BlindEvaluationCli.firstVerifyFromReport(
+            "{\"schema\":\"paymentlens.investigation.v2\",\"findings\":["
+            + "{\"inputName\":\"sellerSegment\",\"reviewTier\":\"FIRST_VERIFY\"},"
+            + "{\"inputName\":\"regionCode\",\"reviewTier\":\"WATCH\"}]}");
+        check(tier.names().equals(Set.of("sellerSegment"))
+            && tier.unparsed() == 0,
+            "First-verify scorer must ignore ordinary watched inputs");
+        var tierMiss = BlindEvaluationCli.score(Set.of(), expected);
+        check(tierMiss.fn() == 1, "Empty first-verify section is a missed priority label");
+
         var caseResult = BlindEvaluationCli.evaluate(specs, false, "refund-positive").cases().get(0);
         check(caseResult.stop() != Stop.TOOL_ERROR && caseResult.stop() != Stop.PLANNER_ERROR,
             "Held-out Java fixture cannot be analyzed");
@@ -48,6 +58,19 @@ public final class BlindEvaluationCliTest {
         check(caseResult.score().tp()+caseResult.score().fp()
             == caseResult.predicted().size(),
             "Precision denominator must be actual candidate predictions");
+        check(caseResult.firstVerifyScore().tp()+caseResult.firstVerifyScore().fn()
+            == caseResult.spec().expectedHidden().size(),
+            "First-verify recall denominator must retain all frozen hidden labels");
+        check(caseResult.firstVerifyScore().tp()+caseResult.firstVerifyScore().fp()
+            == caseResult.firstVerify().size(),
+            "First-verify precision denominator must reflect only UI-promoted input names");
+        check(caseResult.firstVerify().stream().allMatch(caseResult.predicted()::contains),
+            "No UI-promoted name can appear without an original source-backed candidate");
+        check(caseResult.firstVerify().contains("sellerSegment"),
+            "Refund actionable input should be prioritized from possible-null source evidence");
+        check(caseResult.predicted().contains("regionCode")
+            && !caseResult.firstVerify().contains("regionCode"),
+            "Routine route input remains visible as a candidate but not the highest-priority risk");
         System.out.println("PASS isolated blind benchmark labels, scoring and refund fixture smoke analysis");
     }
 
