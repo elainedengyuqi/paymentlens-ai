@@ -24,6 +24,7 @@ public final class FeatureInvestigationCli {
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of("repositories");
+        Path selectorRolesFile = null;
         String market = null, paymentType = null;
         boolean ai = false;
         int index = 0;
@@ -31,16 +32,20 @@ public final class FeatureInvestigationCli {
             if ("--ai".equals(args[index])) { ai = true; index++; continue; }
             if (index+1 >= args.length) break;
             if ("--root".equals(args[index])) { root = Path.of(args[index+1]); index+=2; }
+            else if ("--route-selectors".equals(args[index])) { selectorRolesFile = Path.of(args[index+1]); index+=2; }
             else if ("--market".equals(args[index])) { market = args[index+1]; index+=2; }
             else if ("--payment-type".equals(args[index])) { paymentType = args[index+1]; index+=2; }
             else break;
         }
         String requirement = String.join(" ", Arrays.copyOfRange(args,index,args.length)).trim();
         if (requirement.isBlank()) {
-            System.err.println("Usage: FeatureInvestigationCli [--root path] [--market VN] [--payment-type IBFT] [--ai] requirement");
+            System.err.println("Usage: FeatureInvestigationCli [--root path] [--market VN] [--payment-type IBFT] [--route-selectors path.tsv] [--ai] requirement");
             System.exit(2); return;
         }
-        var feature = new FeatureRouteApplicability.FeatureContext(market,paymentType);
+        var roles = selectorRolesFile == null
+            ? FeatureRouteApplicability.SelectorRoles.empty()
+            : FeatureRouteApplicability.readSelectorRoles(selectorRolesFile);
+        var feature = new FeatureRouteApplicability.FeatureContext(market,paymentType,roles);
         String revision = readRevision(root);
         FeatureInvestigationTools tools = new FeatureInvestigationTools(root, revision, feature);
         Planner planner = new BaselinePlanner();
