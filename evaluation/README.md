@@ -85,6 +85,12 @@ or tokens. CI runs the deterministic baseline only; it never calls paid models.
    credits, quota, model overload, browser rendering and evidence links;
    compare with a coding-agent baseline before making efficacy claims.
 
+The initial benchmark is now in CI. `DependencyGraphBuilder.analyze(root)`
+has also been made **quiet by default** for Agent, Web and evaluation library
+callers; the standalone `DependencyGraphBuilder` CLI keeps its explicit,
+verbose graph diagnostics. This preserves evidence and prevents the large raw
+call graph from masking the actual investigation output.
+
 The immediate next engineering goal after evaluating the first frozen suite is
 **a clear, evidence-grounded report schema and report renderer**, not a visual
 skin over the existing 47,000-line scanner trace.
