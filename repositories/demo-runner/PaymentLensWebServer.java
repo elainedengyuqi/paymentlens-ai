@@ -146,6 +146,8 @@ public final class PaymentLensWebServer {
             return "LLM provider rejected API credentials or project permissions (HTTP 401/403). Check key and project access.";
         if (reason.startsWith("Model endpoint HTTP 429"))
             return "LLM provider rate limit or quota reached (HTTP 429). Check the selected provider's billing and usage limits.";
+        if (reason.startsWith("Model endpoint HTTP 503"))
+            return "LLM provider temporarily unavailable or overloaded (HTTP 503). Gemini retries once; if it persists, try again later or select another available model.";
         if (reason.startsWith("Model endpoint HTTP 400"))
             return "LLM provider rejected the request (HTTP 400). Check model and supported request parameters.";
         if (reason.startsWith("Model endpoint HTTP 404"))
