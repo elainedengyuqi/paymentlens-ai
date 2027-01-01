@@ -67,23 +67,34 @@ or tokens. CI runs the deterministic baseline only; it never calls paid models.
 - Ground truth currently captures candidate names, **not** complete path-
   citation correctness, severity, actionable validity or runtime defects.
 
-## Product demo readiness: planned gates (not yet implemented)
+## Product demo readiness: implemented foundation and remaining gates
 
-1. **Evaluation:** Frozen, independently authored multi-domain cases with
-   explicit positive and negative labels; report recall, priority precision,
-   source citation correctness, unsupported/unknown outcomes and LLM cost.
-2. **Human-readable report:** Executive question, candidate-priority reasoning,
-   evidence chain and explicit unknowns/validation plan. Keep the raw action log
-   in a collapsed audit tab. Avoid claiming an input is absent or a defect
-   where only a possible source branch is known.
-3. **Agent UI:** Integrate the **full investigation workflow** into the existing
-   local Web demo (which currently has only a separate AI interpretation step).
-   Display loading/progress, cancellation if supported, findings grouped by
-   priority, source references, verified/conditional status and a portable
-   report. Keep Gemini keys server-side, never in JavaScript or the browser.
-4. **Demo QA:** Test no-findings and failure states, invalid inputs, no API
-   credits, quota, model overload, browser rendering and evidence links;
-   compare with a coding-agent baseline before making efficacy claims.
+1. **Evaluation — initial fixture done, broader quality gate open.**
+   A frozen six-case baseline and a transparent comparison after explicit
+   refund route-selector mappings are in CI. The observed deterministic
+   priority-hidden-input recall improved from 0.50 to 1.00 on the same tiny
+   sample; micro precision remained 0.33. This is not a representative
+   multi-domain or real Gemini reliability estimate. Independent cases,
+   path-citation correctness and actual billing remain unmeasured.
+2. **Structured report — initial V2 done.** `InvestigationReportV2` now
+   groups factual source anchors with the actions that actually produced
+   evidence, surfaces nullable upstream branches for earlier input-contract
+   review, and keeps other candidates in context review. JSON contains
+   review steps, incomplete/unknown outcomes and a complete audit history.
+   No source-only output claims a defect or deployment readiness.
+3. **Agent UI — first integrated version done.** The local-only
+   `/api/investigate` endpoint runs the full bounded Agent, optionally with
+   a server-configured Gemini planner. The browser uses safe DOM text nodes,
+   shows findings before technical audit, and exports JSON. It supports two
+   allowlisted fictional source sets, with role mapping controlled by a
+   scoped explicit TSV rather than invented business semantics. There is
+   a loading state but **not** streamed per-action progress or server-side
+   cancel/pause yet.
+4. **Demo QA — open.** CI checks Java contract, two fixture investigations,
+   opt-in and origin/input boundaries, and JavaScript wiring. Manual
+   visual/responsive browser QA, additional held-out domains, robust failure
+   flows, citation navigation, cost monitoring and comparison with a
+   general coding agent still need validation.
 
 The initial benchmark is now in CI. `DependencyGraphBuilder.analyze(root)`
 has also been made **quiet by default** for Agent, Web and evaluation library
@@ -91,6 +102,6 @@ callers; the standalone `DependencyGraphBuilder` CLI keeps its explicit,
 verbose graph diagnostics. This preserves evidence and prevents the large raw
 call graph from masking the actual investigation output.
 
-The immediate next engineering goal after evaluating the first frozen suite is
-**a clear, evidence-grounded report schema and report renderer**, not a visual
-skin over the existing 47,000-line scanner trace.
+**Next engineering goal:** improve priority precision, verify source references
+and complete visual browser QA. Keep benchmark labels isolated; do not weaken
+the conservative source-only/unknown boundary to make the UI look convincing.
