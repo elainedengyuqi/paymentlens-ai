@@ -83,6 +83,26 @@
     .agent-loading {padding:22px;background:#f0f6fe;border-radius:11px;color:#305d95;font-size:14px;}
     .agent-footnote {color:#7a8798;font-size:11px;line-height:1.6;overflow-wrap:anywhere;}
     @media(max-width:700px) {.agent-form{grid-template-columns:1fr 1fr;} .agent-form>div:first-child{grid-column:span 2;} .agent-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
+    /* Triage-first hierarchy: one primary validation signal, contextual details on demand. */
+    .agent-attention-overview {display:flex;gap:14px;flex-wrap:wrap;padding:17px 0 8px;}
+    .agent-attention-number {display:flex;align-items:baseline;gap:9px;color:#8a5b17;}
+    .agent-attention-number strong {font-size:32px;line-height:1.1;letter-spacing:-.04em;}
+    .agent-attention-number span {color:#50627b;font-size:13px;font-weight:600;}
+    .agent-attention-number.subdued {color:#64758d;margin-left:12px;padding-left:20px;border-left:1px solid #dae2ed;}
+    .agent-first-review {border-left:4px solid #b88742;background:#fffdf9;}
+    .agent-first-review .agent-explanation {font-size:14px;color:#344965;}
+    .agent-incomplete-notice {border-left:3px solid #b88742;background:#fffaf0;padding:12px;color:#6e511f;font-size:13px;line-height:1.65;}
+    .agent-watch-disclosure {margin:14px 0 24px;padding:15px 17px;border:1px solid #e1e9f1;border-radius:12px;background:#fafcfe;}
+    .agent-watch-disclosure>summary {font-weight:700;color:#46617e;cursor:pointer;font-size:13px;line-height:1.5;}
+    .agent-watch-item {margin-top:13px;padding:13px 0 4px;border-top:1px solid #e1e9f1;}
+    .agent-watch-item>strong {font-size:14px;color:#293e57;}
+    .agent-watch-item>.agent-explanation {font-size:12px;margin:6px 0;}
+    .agent-watch-item>.agent-details {margin:8px 0;}
+    @media(max-width:520px) {
+      .agent-attention-overview {gap:9px;align-items:flex-start;}
+      .agent-attention-number.subdued {margin-left:0;padding-left:11px;}
+      .agent-attention-number strong {font-size:27px;}
+    }
     .agent-panel {margin-top:28px;}
     .agent-panel textarea {margin-top:4px;}
     .legacy-tools {margin-top:27px;border:1px solid #dce5ef;padding:16px;background:#fff;border-radius:14px;}
