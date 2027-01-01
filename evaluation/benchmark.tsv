@@ -1,0 +1,8 @@
+# Blind candidate benchmark v0.1. Labels here are NEVER provided to the model or source analysis.
+# id<TAB>source_root<TAB>market<TAB>payment_type<TAB>requirement<TAB>expected_hidden_inputs_csv<TAB>case_kind
+vn-positive	repositories	VN	IBFT	Introduce beneficiary name validation for VN IBFT payments	cityCode	POSITIVE
+vn-offroute	repositories	PH	IBFT	Introduce beneficiary name validation for VN IBFT payments	-	OFF_ROUTE
+vn-unknown	repositories	-	-	Introduce beneficiary name validation for VN IBFT payments	-	UNKNOWN_ROUTE
+refund-positive	evaluation/fixtures/refunds	US	REFUND	Introduce manual review for US REFUND submissions	sellerSegment	POSITIVE
+refund-offroute	evaluation/fixtures/refunds	CA	REFUND	Introduce manual review for US REFUND submissions	-	OFF_ROUTE
+refund-unrelated	evaluation/fixtures/refunds	US	REFUND	Enable audit exports for administrative settings	-	UNRELATED
