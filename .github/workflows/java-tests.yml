@@ -58,6 +58,8 @@ jobs:
         run: node web/report.test.js
       - name: Verify browser UI wiring
         run: node web/ui.test.js
+      - name: Test Agent priority-first UX behavior without browser API
+        run: node web/agent.test.js
       - name: Test generic feature prerequisite investigation
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.FeaturePrerequisiteExplorerTest
       - name: Test directional feature evidence review
