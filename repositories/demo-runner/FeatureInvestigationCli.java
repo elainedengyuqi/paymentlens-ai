@@ -44,18 +44,15 @@ public final class FeatureInvestigationCli {
         String revision = readRevision(root);
         FeatureInvestigationTools tools = new FeatureInvestigationTools(root, revision, feature);
         Planner planner = new BaselinePlanner();
+        ModelProvider.Selected selected = null;
         if (ai) {
-            String key = System.getenv("OPENAI_API_KEY");
-            if (key == null || key.isBlank()) throw new IllegalArgumentException("OPENAI_API_KEY required for --ai");
-            String model = System.getenv("OPENAI_MODEL");
-            if (model == null || model.isBlank())
-                throw new IllegalArgumentException("OPENAI_MODEL required for --ai");
-            var client = new LlmEvidenceAssistant.OpenAiResponsesClient(key, model);
-            planner = new ModelInvestigationPlanner(client::complete);
+            selected = ModelProvider.fromEnvironment(System.getenv());
+            planner = new ModelInvestigationPlanner(selected.client()::complete);
         }
         Run run = FeatureInvestigationAgent.run(requirement, planner, tools, Limits.defaults());
         System.out.println("# Feature Investigation — evidence-first\n\n"
-            + "Mode: " + (ai ? "LLM planner" : "deterministic baseline")
+            + "Mode: " + (ai ? "LLM planner [" + selected.provider() + " / "
+                + selected.model() + "]" : "deterministic baseline")
             + " | source revision: " + (revision.isBlank() ? "(unverified)" : revision)
             + " | stop: " + run.stop() + "\n");
         for (ActionRecord step : run.state().history())
