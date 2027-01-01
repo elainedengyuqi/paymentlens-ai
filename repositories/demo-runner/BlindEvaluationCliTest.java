@@ -66,6 +66,10 @@ public final class BlindEvaluationCliTest {
             "First-verify precision denominator must reflect only UI-promoted input names");
         check(caseResult.firstVerify().stream().allMatch(caseResult.predicted()::contains),
             "No UI-promoted name can appear without an original source-backed candidate");
+        check(caseResult.citations().total() > 0,
+            "Real refund investigation must produce at least one source citation");
+        check(caseResult.citations().invalid() == 0,
+            "Held-out refund source facts must not carry fabricated file/line locations");
         check(caseResult.firstVerify().contains("sellerSegment"),
             "Refund actionable input should be prioritized from possible-null source evidence");
         check(caseResult.predicted().contains("regionCode")
