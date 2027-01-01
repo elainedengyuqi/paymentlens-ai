@@ -1,0 +1,4 @@
+# User-provided *route selector roles*, not expected hidden input answers.
+# Exact relative Java source file<TAB>source expression<TAB>role
+refund-orchestrator/RefundOrchestrator.java	regionCode	market
+refund-orchestrator/RefundOrchestrator.java	request.getActionType()	paymentType
