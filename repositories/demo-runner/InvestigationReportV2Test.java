@@ -80,6 +80,33 @@ public final class InvestigationReportV2Test {
         check(escaped.get("scopeNotice").toString().contains("NOT defect severity"),
             "Incomplete report must retain source-only caveat");
 
+        // An interrupted investigation may have a null hint but must NOT
+        // present it as a finished, cross-checked first-priority verdict.
+        var partialLedger = new java.util.LinkedHashMap<String,Evidence>();
+        partialLedger.put("E1", new Evidence("E1", Level.CONDITIONAL,
+            "Potential prerequisite for selected source guard: input=optionalField; guard=isBlank(optionalField)",
+            "unit-test", "mock/Example.java", 3, "parameter mock.Foo#0#optionalField", true));
+        partialLedger.put("E2", new Evidence("E2", Level.CONDITIONAL,
+            "Possible upstream branch: POSSIBLE_NULL_ALTERNATIVE; originating symbol=null; status=CONFIRMED",
+            "unit-test", "mock/Example.java", 2, "null", false));
+        partialLedger.put("E3", new Evidence("E3", Level.CONDITIONAL,
+            "Exact-symbol LOCAL_ORIGIN link: null -> parameter mock.Foo#0#optionalField",
+            "unit-test", "mock/Example.java", 2, "null", false));
+        var partialHistory = List.of(
+            new ActionRecord(Action.DISCOVER_ENTRIES, "", Outcome.FOUND, 1),
+            new ActionRecord(Action.INVESTIGATE_INPUT, "E1", Outcome.FOUND, 1),
+            new ActionRecord(Action.EXPLORE_DEPENDENCIES, "E1", Outcome.FOUND, 1));
+        var partialState = new Snapshot("Optional input validation", partialLedger,
+            List.of(), List.of("Investigation interrupted"), partialHistory, 0);
+        var interrupted = object(SimpleJson.parse(InvestigationReportV2.toJson(
+            new Run(partialState, Stop.PLANNER_ERROR, List.of("E1")),
+            null, "", "test")));
+        Map<?,?> downgraded = object(((List<?>) interrupted.get("findings")).get(0));
+        check("WATCH".equals(downgraded.get("reviewTier")),
+            "Unfinished source investigation must not promote null hint to first priority");
+        check(downgraded.get("priorityReason").toString().contains("incomplete"),
+            "Incomplete priority downgrade must be explained transparently");
+
         System.out.println("PASS structured report V2 source evidence, priority rationale, negatives and escaping");
     }
 
