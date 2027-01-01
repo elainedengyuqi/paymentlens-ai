@@ -41,107 +41,153 @@
   byId('agentRefundExample').addEventListener('click', () => selectedExample('refunds'));
   sourceSet.addEventListener('change', () => selectedExample(sourceSet.value));
 
+  function evidenceDisclosure(finding) {
+    const details = el('details', 'agent-details');
+    const evidence = Array.isArray(finding.evidence) ? finding.evidence : [];
+    details.append(el('summary', '', 'Source evidence (' + evidence.length + ' records)'));
+    for (const item of evidence) {
+      const row = el('div', 'agent-evidence');
+      row.append(el('div', 'agent-source',
+        (item.id || '') + ' · ' + (item.level || 'UNKNOWN') + ' · '
+        + (item.file || 'unaddressable') + ':' + (item.line || '?')));
+      row.append(el('p', '', item.statement || ''));
+      if (item.exactSymbol) row.append(el('code', '', item.exactSymbol));
+      details.append(row);
+    }
+    return details;
+  }
+
+  function appendChecks(parent, checks, limit) {
+    const list = el('ol', 'agent-checks');
+    for (const check of (Array.isArray(checks) ? checks : []).slice(0, limit)) {
+      list.append(el('li', '', check));
+    }
+    if (list.childNodes.length) parent.append(list);
+  }
+
   function render(data) {
     view.replaceChildren();
     result.hidden = false;
     exportButton.disabled = false;
-    const summary = data.summary || {};
     const complete = data.stop === 'FINISHED';
+    const findings = Array.isArray(data.findings) ? data.findings : [];
+    // Tiers are assigned server-side from source evidence. The browser MUST
+    // NOT invent urgency from field names, LLM explanations or candidate count.
+    const priority = findings.filter(f => f.reviewTier === 'FIRST_VERIFY');
+    const watch = findings.filter(f => f.reviewTier !== 'FIRST_VERIFY');
+
     const heading = el('div', 'agent-result-head');
     const intro = el('div');
     intro.append(
-      el('div', 'eyebrow', 'SOURCE-EVIDENCED INVESTIGATION · ' + (data.mode || '')),
-      el('h3', 'agent-result-title', complete ? 'Investigation completed' : 'Investigation interrupted')
+      el('div', 'eyebrow', 'SOURCE-ONLY REVIEW · ' + (data.mode || '')),
+      el('h3', 'agent-result-title', 'Where to focus first')
     );
-    const stop = el('span', 'agent-status-chip ' + (complete ? 'finished' : 'incomplete'), data.stop || 'UNKNOWN');
-    heading.append(intro, stop);
-    view.append(heading, el('p', 'agent-caution', data.scopeNotice ||
-      'Source-only review: results are not proof of deployment readiness.'));
+    heading.append(intro, el('span', 'agent-status-chip ' +
+      (complete ? 'finished' : 'incomplete'),
+      complete ? 'Investigation completed' : 'Investigation incomplete'));
+    view.append(heading);
 
-    const metrics = el('div', 'agent-metrics');
-    const counts = [
-      ['Potential inputs', summary.candidateCount ?? 0],
-      ['Input-contract checks', summary.inputContractReviewCount ?? 0],
-      ['Evidence records', summary.evidenceCount ?? 0],
-      ['Agent actions', summary.actionCount ?? 0]
-    ];
-    for (const [label, value] of counts) {
-      const card = el('div', 'agent-metric');
-      card.append(el('span', '', label), el('strong', '', value));
-      metrics.append(card);
+    // The stop state is a tool-workflow status, never a feature readiness verdict.
+    if (!complete) {
+      view.append(el('p', 'agent-incomplete-notice',
+        'The investigation stopped (' + String(data.stop || 'UNKNOWN') +
+        '). Findings and priorities may be incomplete. Review the limits before deciding next steps.'));
     }
-    view.append(metrics);
+    view.append(el('p', 'agent-caution',
+      'Priority means "verify this first", not a confirmed bug or business severity. ' +
+      'Source evidence cannot determine runtime values or deployment readiness.'));
 
-    const findings = Array.isArray(data.findings) ? data.findings : [];
-    view.append(el('h4', 'agent-section-title', 'Potential prerequisites (' + findings.length + ')'));
-    if (!findings.length) {
+    const overview = el('div', 'agent-attention-overview');
+    const primaryStat = el('div', 'agent-attention-number');
+    primaryStat.append(el('strong', '', priority.length), el('span', '',
+      'First to verify'));
+    const secondaryStat = el('div', 'agent-attention-number subdued');
+    secondaryStat.append(el('strong', '', watch.length), el('span', '',
+      'Dependencies to keep in view'));
+    overview.append(primaryStat, secondaryStat);
+    view.append(overview);
+
+    view.append(el('h4', 'agent-section-title', '1 · Verify first'));
+    if (!priority.length) {
       view.append(el('p', 'agent-empty',
-        'No source-backed prerequisite was promoted for this declared route. This is not proof that the feature is ready.'));
-    }
-    for (const finding of findings) {
-      const card = el('article', 'agent-finding');
-      const top = el('div', 'agent-finding-top');
-      top.append(el('h5', '', finding.title || finding.inputName || 'Unparsed source candidate'),
-        el('span', 'agent-priority ' + (
-          finding.priority === 'REVIEW_INPUT_CONTRACT' ? 'input-review' : 'context-review'),
-          finding.priority === 'REVIEW_INPUT_CONTRACT' ? 'Input contract review' : 'Context review'));
-      card.append(top, el('p', 'agent-explanation', finding.explanation || ''));
-      const anchor = finding.sourceAnchor || {};
-      card.append(el('p', 'agent-source',
-        'Source anchor: ' + (anchor.file || 'unaddressable') + ':' + (anchor.line || '?')
-        + ' · ' + (anchor.level || 'CONDITIONAL')));
-      const signal = el('div', 'agent-signal-row');
-      signal.append(el('span', 'agent-signal', finding.flowEvidenceObserved ? 'Exact-symbol flow seen' : 'Flow not established'));
-      signal.append(el('span', 'agent-signal', finding.sourceConfigObserved ? 'Source config seen' : 'No source config evidence'));
-      signal.append(el('span', 'agent-signal', finding.hasPossibleNullBranch ? 'Possible null branch' : 'Null branch not observed'));
-      signal.append(el('span', 'agent-signal', 'Countercheck: ' + (finding.counterevidence || 'NOT_RUN')));
-      card.append(signal);
-
-      card.append(el('h6', '', 'Suggested validation'));
-      const nextChecks = el('ul', 'agent-checks');
-      for (const check of (finding.nextChecks || [])) nextChecks.append(el('li', '', check));
-      card.append(nextChecks);
-
-      const evidence = el('details', 'agent-details');
-      const facts = Array.isArray(finding.evidence) ? finding.evidence : [];
-      evidence.append(el('summary', '', 'View source evidence (' + facts.length + ')'));
-      for (const item of facts) {
-        const row = el('div', 'agent-evidence');
-        row.append(el('div', 'agent-source',
-          (item.id || '') + ' · ' + (item.level || 'UNKNOWN') + ' · '
-          + (item.file || 'unaddressable') + ':' + (item.line || '?')));
-        row.append(el('p', '', item.statement || ''));
-        if (item.exactSymbol) row.append(el('code', '', item.exactSymbol));
-        evidence.append(row);
+        'No source-backed possible-null branch was elevated by these bounded checks. ' +
+        'This is not evidence of a safe or complete feature.'));
+    } else {
+      for (const finding of priority) {
+        const card = el('article', 'agent-finding agent-first-review');
+        const top = el('div', 'agent-finding-top');
+        top.append(el('h5', '', finding.inputName || 'Unnamed source input'),
+          el('span', 'agent-priority input-review', 'Verify input contract'));
+        card.append(top);
+        card.append(el('p', 'agent-explanation',
+          finding.priorityReason || 'A source-backed upstream branch may supply a missing input.'));
+        card.append(el('h6', '', 'Recommended next checks'));
+        appendChecks(card, finding.nextChecks, 3);
+        const nullEvidence = (finding.evidence || []).find(item =>
+          String(item.statement || '').startsWith('Possible upstream branch: POSSIBLE_NULL_ALTERNATIVE'));
+        if (nullEvidence) {
+          card.append(el('p', 'agent-source',
+            'Why it is first: potential null branch · ' +
+            (nullEvidence.file || 'unaddressable') + ':' + (nullEvidence.line || '?')));
+        }
+        card.append(el('p', 'agent-source',
+          'Counterevidence: ' + (finding.counterevidence || 'NOT_RUN') +
+          ' · No runtime failure verified'));
+        card.append(evidenceDisclosure(finding));
+        view.append(card);
       }
-      card.append(evidence);
-      view.append(card);
     }
 
-    const unresolved = el('details', 'agent-details');
+    view.append(el('h4', 'agent-section-title', '2 · Keep in view'));
+    if (watch.length) {
+      const disclosure = el('details', 'agent-watch-disclosure');
+      disclosure.append(el('summary', '', watch.length +
+        ' additional source dependencies · expand when reviewing the implementation'));
+      disclosure.append(el('p', 'agent-explanation',
+        'These inputs are connected to the selected source path but have no comparable ' +
+        'possible-null signal in this bounded investigation. They are not separate proven defects.'));
+      for (const finding of watch) {
+        const item = el('div', 'agent-watch-item');
+        item.append(el('strong', '', finding.inputName || 'Unparsed source candidate'),
+          el('p', 'agent-explanation', finding.priorityReason || 'Source dependency context.'));
+        const anchor = finding.sourceAnchor || {};
+        item.append(el('p', 'agent-source',
+          (anchor.file || 'unaddressable') + ':' + (anchor.line || '?')));
+        item.append(evidenceDisclosure(finding));
+        disclosure.append(item);
+      }
+      view.append(disclosure);
+    } else {
+      view.append(el('p', 'agent-empty',
+        'No additional candidate dependencies were recorded in this bounded investigation.'));
+    }
+
+    const limitations = el('details', 'agent-details');
     const unknowns = Array.isArray(data.unknowns) ? data.unknowns : [];
-    unresolved.append(el('summary', '',
-      'Unverified context and limits (' + unknowns.length + ')'));
-    const list = el('ul', 'agent-checks');
-    for (const entry of unknowns) list.append(el('li', '', entry));
-    if (!unknowns.length) list.append(el('li', '',
-      'Runtime input values and deployment configuration are not verified by source analysis.'));
-    unresolved.append(list); view.append(unresolved);
+    limitations.append(el('summary', '', 'Open questions and investigation limits (' +
+      unknowns.length + ')'));
+    const unknownList = el('ul', 'agent-checks');
+    for (const item of unknowns) unknownList.append(el('li', '', item));
+    if (!unknowns.length) unknownList.append(el('li', '',
+      'Production input values and deployed configuration are not verified by source analysis.'));
+    limitations.append(unknownList);
+    view.append(limitations);
 
     const history = el('details', 'agent-details');
     const steps = data.audit && Array.isArray(data.audit.history) ? data.audit.history : [];
-    history.append(el('summary', '', 'Technical audit trail (' + steps.length + ' tool actions)'));
+    history.append(el('summary', '', 'Technical audit: ' + steps.length + ' investigation actions'));
     const log = el('ol', 'agent-audit');
     for (const step of steps) log.append(el('li', '',
-      step.action + (step.evidenceId ? ' ' + step.evidenceId : '')
-      + ' → ' + step.outcome + ' (+' + step.addedEvidence + ' evidence)'
-      + (step.reason ? ' · ' + step.reason : '')));
-    history.append(log); view.append(history);
+      step.action + (step.evidenceId ? ' ' + step.evidenceId : '') +
+      ' → ' + step.outcome + ' (+' + step.addedEvidence + ' source records)' +
+      (step.reason ? ' · ' + step.reason : '')));
+    history.append(log);
+    view.append(history);
+
     view.append(el('p', 'agent-footnote',
-      'Source revision: ' + (data.sourceRevision || 'UNVERIFIED')
-      + ' · Readiness: ' + (data.readiness || 'NOT_DETERMINED')
-      + ' · Counterchecks remaining: ' + (summary.counterchecksOutstanding ?? '?')
-    ));
+      'Source revision: ' + (data.sourceRevision || 'UNVERIFIED') +
+      ' · Readiness: ' + (data.readiness || 'NOT_DETERMINED') +
+      ' · Findings: ' + findings.length));
   }
 
   runButton.addEventListener('click', async () => {
