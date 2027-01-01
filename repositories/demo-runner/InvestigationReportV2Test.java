@@ -25,6 +25,16 @@ public final class InvestigationReportV2Test {
         check("cityCode".equals(first.get("inputName")), "Nullable upstream branch should sort first");
         check("REVIEW_INPUT_CONTRACT".equals(first.get("priority")),
             "Priority must be grounded in an explicit possible-null source branch");
+        check("FIRST_VERIFY".equals(first.get("reviewTier")),
+            "Possible-null source branch must rank as first to verify");
+        check(first.get("priorityReason").toString().contains("null"),
+            "First-to-verify must display an explicit evidence-based reason");
+        check(findings.stream().skip(1).allMatch(f ->
+            "WATCH".equals(object(f).get("reviewTier"))),
+            "Other ordinary route inputs must remain watch-list context");
+        check(findings.stream().skip(1).allMatch(f ->
+            object(f).get("priorityReason").toString().contains("not a separate defect")),
+            "Routine source inputs must not be described as independent defects");
         check(Boolean.TRUE.equals(first.get("hasPossibleNullBranch")),
             "Potential null branch must stay a conditional signal");
         check("INCONCLUSIVE".equals(first.get("counterevidence")),
@@ -35,6 +45,9 @@ public final class InvestigationReportV2Test {
         Map<?,?> summary = object(doc.get("summary"));
         check(((Number) summary.get("candidateCount")).intValue() == 3,
             "Candidate count must match ledger");
+        check(((Number) summary.get("firstVerifyCount")).intValue() == 1
+            && ((Number) summary.get("watchCount")).intValue() == 2,
+            "Top-level triage must reduce three candidates to one first-to-verify");
         check(((Number) summary.get("counterchecksOutstanding")).intValue() == 0,
             "Completed agent should have no outstanding source-only checks");
         Map<?,?> audit = object(doc.get("audit"));
@@ -47,6 +60,10 @@ public final class InvestigationReportV2Test {
             "test-revision", "baseline")));
         check(((List<?>)negative.get("findings")).isEmpty(),
             "Off-route cases must not display a finding");
+        Map<?,?> negativeSummary = object(negative.get("summary"));
+        check(((Number)negativeSummary.get("firstVerifyCount")).intValue() == 0
+            && ((Number)negativeSummary.get("watchCount")).intValue() == 0,
+            "Off-route report must not invent priorities");
         check("NOT_DETERMINED".equals(negative.get("readiness")),
             "Empty source findings cannot be promoted to ready");
 
@@ -60,6 +77,8 @@ public final class InvestigationReportV2Test {
             "Planner failure must not manufacture findings");
         check("PLANNER_ERROR".equals(escaped.get("stop")),
             "Stopping reason cannot be hidden");
+        check(escaped.get("scopeNotice").toString().contains("NOT defect severity"),
+            "Incomplete report must retain source-only caveat");
 
         System.out.println("PASS structured report V2 source evidence, priority rationale, negatives and escaping");
     }
