@@ -429,9 +429,15 @@ limitations and the planned report/UI readiness gates are in
 **Agent Demo V2 is now integrated into the local Web UI.** The new
 `/api/investigate` endpoint runs the actual bounded investigation using a
 deterministic source-only planner by default, or Gemini/OpenAI if explicitly
-enabled. It renders structured Report V2 JSON with prioritized input-contract
-signals, source anchors, countercheck states, suggested validation and an
-expandable audit trail. The legacy static evidence explorer remains available
+enabled. It renders structured Report V2 JSON with **two deliberately distinct
+attention tiers**: **First to verify** (a source-backed possible-null upstream
+alternative warrants checking the input contract) and **Keep in view**
+(related inputs without a comparable source-observed null branch; folded into
+one optional contextual list). The leading card gives a concrete validation
+action and evidence anchor, while raw action counts, source records, unknowns
+and technical audit history stay behind disclosures. This is **evidence-based
+review order, NOT business severity or proven defect classification**.
+Nothing is silently dropped from the JSON export. The legacy static evidence explorer remains available
 under an optional collapsible section.
 
 The UI offers **two allowlisted fictional repository sets**: the VN payments
