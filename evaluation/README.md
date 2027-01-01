@@ -67,6 +67,33 @@ or tokens. CI runs the deterministic baseline only; it never calls paid models.
 - Ground truth currently captures candidate names, **not** complete path-
   citation correctness, severity, actionable validity or runtime defects.
 
+### Priority quality vs. candidate discovery
+
+The benchmark now scores **two different outputs** against the *same frozen*
+priority-hidden-input labels:
+
+- **All candidates:** every source-backed prerequisite anchor that the Agent
+  records. Normal parameters still count in this denominator, even when the
+  UI collapses them under "Keep in view".
+- **First verify:** only findings marked `FIRST_VERIFY` by the exact
+  `InvestigationReportV2` JSON contract used in the browser. An observed
+  possible-null upstream alternative is necessary but **not sufficient**:
+  a selected source-flow investigation and counterevidence check must have
+  completed, and the Agent must have stopped as `FINISHED`. Incomplete runs
+  cannot manufacture a high-priority assessment.
+
+These metrics describe **review order under these frozen synthetic labels**,
+not real defect severity, business risk, or independently measured end-user
+accuracy. A precision gain from separating ordinary parameters does not
+mean that the underlying candidate detector produced fewer false positives.
+
+The benchmark also records a **source anchor location audit** with three
+mutually exclusive statuses: a valid Java file and line within the analyzed
+source root, an explicitly unanchored fact, or an invalid/out-of-range
+location. This is strictly a **file/line addressability** check and must
+never be called semantic citation verification: whether a statement is
+logically supported by its cited code remains unevaluated.
+
 ## Product demo readiness: implemented foundation and remaining gates
 
 1. **Evaluation — initial fixture done, broader quality gate open.**
