@@ -122,7 +122,7 @@ The local UI now has two **separate** user actions:
 
 ```bash
 export PAYMENTLENS_LLM_ENABLED=true
-export OPENAI_MODEL=gpt-6-luna
+export OPENAI_MODEL=your-accessible-openai-model
 # In your own terminal, securely set OPENAI_API_KEY to an API key from your OpenAI API account.
 # Do not paste the value into a chat, screenshot, README, commit or repo.
 java --add-modules jdk.compiler,jdk.httpserver -cp out com.paymentlens.demo.PaymentLensWebServer
@@ -409,3 +409,57 @@ Offline regression of an invalid model selection after 14 steps:
 ```bash
 java -cp out com.paymentlens.demo.PlannerRecoveryTest
 ```
+
+
+### Gemini / OpenAI model provider selection
+
+Both the feature investigation CLI (`--ai`) and the local Web UI's opt-in
+**Ask AI to interpret evidence** now use one server-side provider selector.
+
+**Switch to Google Gemini** (no OpenAI API credits required):
+
+```bash
+export PAYMENTLENS_LLM_PROVIDER=gemini
+export GEMINI_MODEL=gemini-3.8-flash
+# Securely load GEMINI_API_KEY into this terminal; do not paste it in Git or chat.
+# For the local Web AI interpretation button only:
+export PAYMENTLENS_LLM_ENABLED=true
+
+# CLI: evidence-grounded investigation agent (same deterministic Java tools)
+java --add-modules jdk.compiler -cp out \
+  com.paymentlens.demo.FeatureInvestigationCli \
+  --ai --market VN --payment-type IBFT \
+  "Introduce beneficiary name validation for VN IBFT payments"
+
+# Optional local browser UI (independent explanation workflow)
+java --add-modules jdk.compiler,jdk.httpserver -cp out \
+  com.paymentlens.demo.PaymentLensWebServer
+```
+
+Gemini key name: `GEMINI_API_KEY`, model name: `GEMINI_MODEL` (defaults to
+`gemini-3.8-flash` when the provider is `gemini`). Supported provider values:
+`gemini` or `openai`. Omitted `PAYMENTLENS_LLM_PROVIDER` defaults to
+`openai` for backward compatibility and requires `OPENAI_API_KEY` and
+`OPENAI_MODEL`. A Google API key is **not** interchangeable with an OpenAI key.
+
+Gemini uses `POST /v1beta/models/{model}:generateContent` with
+`x-goog-api-key`, JSON `systemInstruction`, `contents`, and bounded output
+tokens. Responses must complete normally; token-truncated and blocked
+responses are rejected. Provider HTTP error categories are strictly
+allowlisted, no free-form server error text or keys are printed, and quota
+errors are not retried. An explicit model-selection retry remains limited
+to one for invalid replies. Both AI paths still submit limited, authorized
+source evidence to the selected external provider.
+
+**Free-tier eligibility / supported model access / rate limits depend on the
+Google AI Studio project and are not guaranteed** just by possessing a key.
+We do not call Gemini in CI. Run offline contract checks with:
+
+```bash
+java --add-modules jdk.httpserver -cp out \
+  com.paymentlens.demo.GeminiGenerateContentClientTest
+```
+
+Official docs: https://ai.google.dev/api/generate-content and
+https://ai.google.dev/gemini-api/docs/models .
+
