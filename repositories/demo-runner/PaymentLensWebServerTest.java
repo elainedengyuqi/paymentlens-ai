@@ -63,6 +63,9 @@ public final class PaymentLensWebServerTest {
             check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException(
                 "Model endpoint HTTP 403 [PERMISSION_DENIED]")).contains("permissions"),
                 "Gemini API permission diagnostic");
+            check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException(
+                "Model endpoint HTTP 503 [UNAVAILABLE]")).contains("overloaded"),
+                "Gemini temporary overload diagnostic");
             check(PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
                 .contains("formatting"), "model output diagnostic");
             check(!PaymentLensWebServer.aiFailureMessage(new java.io.IOException("Invalid model line or unknown evidence ID"))
