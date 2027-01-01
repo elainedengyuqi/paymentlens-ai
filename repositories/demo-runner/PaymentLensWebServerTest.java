@@ -20,6 +20,7 @@ public final class PaymentLensWebServerTest {
                 HttpResponse.BodyHandlers.ofString());
             check(page.statusCode() == 200 && page.body().contains("PaymentLens AI"), "homepage");
             check(page.body().contains("id=\"requirement\""), "input missing");
+            check(page.body().contains("id=\"agentRun\""), "full Agent form missing");
 
             var script = client.send(HttpRequest.newBuilder(URI.create(root + "/report.js")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -27,6 +28,11 @@ public final class PaymentLensWebServerTest {
             check(script.body().contains("PaymentLensReport"), "report formatter missing");
             check(script.headers().firstValue("Content-Type").orElse("").contains("application/javascript"),
                 "incorrect JS content type");
+            var agentScript = client.send(HttpRequest.newBuilder(URI.create(root + "/agent.js"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+            check(agentScript.statusCode() == 200
+                && agentScript.body().contains("/api/investigate"),
+                "Agent UI script not served");
             String csp = page.headers().firstValue("Content-Security-Policy").orElse("");
             check(csp.contains("script-src 'self' 'unsafe-inline'"),
                 "CSP must permit same-origin /report.js script");
@@ -34,6 +40,57 @@ public final class PaymentLensWebServerTest {
             var health = client.send(HttpRequest.newBuilder(URI.create(root + "/health")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
             check(health.statusCode() == 200 && "ready".equals(health.body()), "health");
+
+            // The full Agent endpoint is a separate, offline-by-default workflow.
+            var investigation = agentPost(client, root,
+                "{\"requirement\":\"Introduce beneficiary name validation for VN IBFT payments\","
+                + "\"sourceSet\":\"payments\",\"market\":\"VN\",\"paymentType\":\"IBFT\",\"useAi\":false}");
+            check(investigation.statusCode() == 200, "Agent payment endpoint status");
+            java.util.Map<?,?> payDoc = (java.util.Map<?,?>) SimpleJson.parse(investigation.body());
+            check("paymentlens.investigation.v2".equals(payDoc.get("schema")),
+                "Agent report JSON schema");
+            check("FINISHED".equals(payDoc.get("stop"))
+                && "NOT_DETERMINED".equals(payDoc.get("readiness")),
+                "Agent source-only report must not claim production readiness");
+            check(((java.util.List<?>) payDoc.get("findings")).stream()
+                .anyMatch(i -> ((java.util.Map<?,?>)i).get("inputName").equals("cityCode")),
+                "Payment Agent failed to discover hidden source input");
+
+            var refund = agentPost(client, root,
+                "{\"requirement\":\"Introduce manual review for US REFUND submissions\","
+                + "\"sourceSet\":\"refunds\",\"market\":\"US\",\"paymentType\":\"REFUND\",\"useAi\":false}");
+            check(refund.statusCode() == 200, "Refund Agent endpoint status");
+            java.util.Map<?,?> refundDoc = (java.util.Map<?,?>) SimpleJson.parse(refund.body());
+            check(((java.util.List<?>) refundDoc.get("findings")).stream()
+                .anyMatch(i -> ((java.util.Map<?,?>)i).get("inputName").equals("sellerSegment")),
+                "Explicitly mapped cross-domain refund input not discovered");
+
+            var offRoute = agentPost(client, root,
+                "{\"requirement\":\"Introduce manual review for US REFUND submissions\","
+                + "\"sourceSet\":\"refunds\",\"market\":\"CA\",\"paymentType\":\"REFUND\",\"useAi\":false}");
+            check(offRoute.statusCode() == 200, "Off-route Agent status");
+            java.util.Map<?,?> offDoc = (java.util.Map<?,?>) SimpleJson.parse(offRoute.body());
+            check(((java.util.List<?>) offDoc.get("findings")).isEmpty(),
+                "Off-route investigation must suppress non-applicable findings");
+            check("NOT_DETERMINED".equals(offDoc.get("readiness")),
+                "Negative findings cannot imply deployment readiness");
+
+            var invalidAgent = agentPost(client, root,
+                "{\"requirement\":\"Some story\",\"sourceSet\":\"../../\","
+                + "\"market\":\"US\",\"paymentType\":\"REFUND\",\"useAi\":false}");
+            check(invalidAgent.statusCode() == 400, "Arbitrary source path must be rejected");
+            var aiAgentDisabled = agentPost(client, root,
+                "{\"requirement\":\"Some story\",\"sourceSet\":\"payments\","
+                + "\"market\":\"VN\",\"paymentType\":\"IBFT\",\"useAi\":true}");
+            check(aiAgentDisabled.statusCode() == 503, "Remote planning must be disabled by default");
+            var csrf = client.send(HttpRequest.newBuilder(URI.create(root + "/api/investigate"))
+                .header("Content-Type", "application/json")
+                .header("Origin", "https://example.org")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                    "{\"requirement\":\"hello\",\"sourceSet\":\"payments\","
+                    + "\"market\":\"VN\",\"paymentType\":\"IBFT\",\"useAi\":false}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+            check(csrf.statusCode() == 403, "Cross-origin Agent requests must fail closed");
 
             var known = post(client, root, "We are introducing VN IBFT Name Validation. Identify impacts.");
             check(known.statusCode() == 200, "known status");
@@ -83,6 +140,7 @@ public final class PaymentLensWebServerTest {
                 HttpResponse.BodyHandlers.ofString());
             check(missing.statusCode() == 404, "unexpected route");
 
+            System.out.println("PASS local Web full Agent payment/refund findings, negative routes and safe API boundaries");
             System.out.println("PASS local web UI homepage, report formatter and health");
             System.out.println("PASS supported requirement returns evidence-backed finding");
             System.out.println("PASS other requirement returns exploratory candidates only");
@@ -91,6 +149,15 @@ public final class PaymentLensWebServerTest {
             server.stop(0);
         }
     }
+    private static HttpResponse<String> agentPost(HttpClient client, String root, String body)
+        throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(root + "/api/investigate"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
     private static HttpResponse<String> post(HttpClient client, String root, String body)
         throws Exception {
         return client.send(
