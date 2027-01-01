@@ -109,8 +109,20 @@ public final class BlindEvaluationCli {
 
             // The entire investigation sees ONLY the requirement, route selectors and source
             // fixture. No label, case kind, answer set or benchmark metadata enters its state.
+            // Route-selector roles are explicit domain semantics, NOT answer labels.
+            // The manifest's expectedHidden/case kind are never sent to the model/tools.
+            var routeRolesFile = item.root().resolve("route-selectors.tsv");
+            FeatureRouteApplicability.SelectorRoles roles =
+                FeatureRouteApplicability.SelectorRoles.empty();
+            if (Files.isRegularFile(routeRolesFile)) {
+                try {
+                    roles = FeatureRouteApplicability.readSelectorRoles(routeRolesFile);
+                } catch (IOException error) {
+                    throw new IllegalStateException("Cannot read explicit route roles", error);
+                }
+            }
             var tools = new FeatureInvestigationTools(item.root(), "",
-                new FeatureRouteApplicability.FeatureContext(item.market(), item.paymentType()));
+                new FeatureRouteApplicability.FeatureContext(item.market(), item.paymentType(), roles));
             Run run = FeatureInvestigationAgent.run(item.requirement(), planner,
                 tools, Limits.defaults());
 
