@@ -26,10 +26,11 @@ public final class FeatureInvestigationCli {
         Path root = Path.of("repositories");
         Path selectorRolesFile = null;
         String market = null, paymentType = null;
-        boolean ai = false;
+        boolean ai = false, jsonReport = false;
         int index = 0;
         while (index < args.length) {
             if ("--ai".equals(args[index])) { ai = true; index++; continue; }
+            if ("--json".equals(args[index])) { jsonReport = true; index++; continue; }
             if (index+1 >= args.length) break;
             if ("--root".equals(args[index])) { root = Path.of(args[index+1]); index+=2; }
             else if ("--route-selectors".equals(args[index])) { selectorRolesFile = Path.of(args[index+1]); index+=2; }
@@ -39,7 +40,7 @@ public final class FeatureInvestigationCli {
         }
         String requirement = String.join(" ", Arrays.copyOfRange(args,index,args.length)).trim();
         if (requirement.isBlank()) {
-            System.err.println("Usage: FeatureInvestigationCli [--root path] [--market VN] [--payment-type IBFT] [--route-selectors path.tsv] [--ai] requirement");
+            System.err.println("Usage: FeatureInvestigationCli [--root path] [--market VN] [--payment-type IBFT] [--route-selectors path.tsv] [--ai] [--json] requirement");
             System.exit(2); return;
         }
         var roles = selectorRolesFile == null
@@ -55,6 +56,12 @@ public final class FeatureInvestigationCli {
             planner = new ModelInvestigationPlanner(selected.client()::complete);
         }
         Run run = FeatureInvestigationAgent.run(requirement, planner, tools, Limits.defaults());
+        if (jsonReport) {
+            System.out.println(InvestigationReportV2.toJson(run, feature, revision,
+                ai ? "LLM planner [" + selected.provider() + " / " + selected.model() + "]"
+                    : "deterministic baseline"));
+            return;
+        }
         System.out.println("# Feature Investigation — evidence-first\n\n"
             + "Mode: " + (ai ? "LLM planner [" + selected.provider() + " / "
                 + selected.model() + "]" : "deterministic baseline")
