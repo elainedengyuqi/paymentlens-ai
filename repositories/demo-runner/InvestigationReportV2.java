@@ -39,6 +39,7 @@ public final class InvestigationReportV2 {
         }
         List<Map<String,Object>> findings = new ArrayList<>();
         int nullReviewCount = 0;
+        int watchCount = 0;
         for (Evidence anchor : ledger) {
             if (!anchor.candidate()) continue;
             String name = candidateName(anchor.statement());
@@ -61,6 +62,7 @@ public final class InvestigationReportV2 {
                 .map(h -> h.outcome().name()).findFirst().orElse("NOT_RUN");
 
             if (possibleNull) nullReviewCount++;
+            else watchCount++;
             List<Object> sources = new ArrayList<>();
             sources.add(evidenceMap(anchor));
             for (Evidence proof : proofs) sources.add(evidenceMap(proof));
@@ -75,6 +77,11 @@ public final class InvestigationReportV2 {
             item.put("id", anchor.id());
             item.put("inputName", name);
             item.put("priority", possibleNull ? "REVIEW_INPUT_CONTRACT" : "REVIEW_CONTEXT");
+            // Triage priority, NOT production severity or verified defect status.
+            item.put("reviewTier", possibleNull ? "FIRST_VERIFY" : "WATCH");
+            item.put("priorityReason", possibleNull
+                ? "A source-backed upstream branch may supply null; confirm the input contract before assuming the configuration lookup can execute as intended."
+                : "Connected input in the selected source path, but this bounded investigation did not record a possible-null branch for this input. Keep as dependency context, not a separate defect.");
             item.put("title", possibleNull
                 ? "Possible missing-input branch for " + name
                 : "Source-level dependency on " + name);
@@ -107,6 +114,8 @@ public final class InvestigationReportV2 {
         Map<String,Object> summary = new LinkedHashMap<>();
         summary.put("candidateCount", findings.size());
         summary.put("inputContractReviewCount", nullReviewCount);
+        summary.put("firstVerifyCount", nullReviewCount);
+        summary.put("watchCount", watchCount);
         summary.put("verifiedCodeFactCount", ledger.stream()
             .filter(e -> e.level() == Level.VERIFIED_CODE_FACT).count());
         summary.put("evidenceCount", ledger.size());
@@ -134,7 +143,7 @@ public final class InvestigationReportV2 {
         doc.put("sourceRevision", revision == null || revision.isBlank() ? "UNVERIFIED" : revision);
         doc.put("stop", run.stop().name());
         doc.put("readiness", "NOT_DETERMINED");
-        doc.put("scopeNotice", "Source-only potential prerequisites, not proven defects or deployment readiness.");
+        doc.put("scopeNotice", "Source-only review order, NOT defect severity or production readiness. No confirmed runtime failures.");
         doc.put("summary", summary);
         doc.put("findings", findings);
         doc.put("questions", snapshot.questions());
