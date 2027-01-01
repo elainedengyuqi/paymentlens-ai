@@ -91,6 +91,8 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.DependencyGraphBuilderOutputTest
       - name: Test explicit selector-role mappings and cross-domain refund prerequisites
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RouteSelectorRolesTest
+      - name: Test structured Agent Report V2 source evidence and negative controls
+        run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.InvestigationReportV2Test
       - name: Test blind benchmark scoring and isolated refund fixture
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCliTest
       - name: Run offline blind benchmark baseline and negative controls
