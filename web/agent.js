@@ -144,8 +144,8 @@
       disclosure.append(el('summary', '', watch.length +
         ' additional source dependencies · expand when reviewing the implementation'));
       disclosure.append(el('p', 'agent-explanation',
-        'These inputs are connected to the selected source path but have no comparable ' +
-        'possible-null signal in this bounded investigation. They are not separate proven defects.'));
+        'Additional connected inputs, or hypotheses whose evidence checks have not finished. ' +
+        'None is a separately verified defect; inspect a row for its specific reason.'));
       for (const finding of watch) {
         const item = el('div', 'agent-watch-item');
         item.append(el('strong', '', finding.inputName || 'Unparsed source candidate'),
