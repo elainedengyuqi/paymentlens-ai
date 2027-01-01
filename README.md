@@ -411,6 +411,27 @@ java -cp out com.paymentlens.demo.PlannerRecoveryTest
 ```
 
 
+### MVP 2.2 — blind evaluation baseline
+
+An isolated-label **candidate benchmark** now compares the existing VN IBFT
+sample with a small separate refund manual-review fixture and negative
+route/unknown-route/unrelated controls. It reports micro priority-hidden-input
+precision/recall, false positives, missing inputs, stop states, tool actions
+and logical model calls. This is a starting baseline, **not** a validated
+cross-domain reliability claim. No labels are sent to the LLM.
+
+Run `java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCli`
+after compilation, or use `--ai --case refund-positive` with a configured
+Gemini provider for one real-model held-out-domain trial. Details, metrics,
+limitations and the planned report/UI readiness gates are in
+[`evaluation/README.md`](evaluation/README.md).
+
+The current local Web demo still uses a **separate AI interpretation flow**,
+not the full investigation Agent. The next stages are independent multi-domain
+evaluation, an evidence-grounded human-readable report contract, and the
+Agent-to-Web UI integration; do not portray existing static report cards as
+a completed interactive Agent demo.
+
 ### Gemini / OpenAI model provider selection
 
 Both the feature investigation CLI (`--ai`) and the local Web UI's opt-in
