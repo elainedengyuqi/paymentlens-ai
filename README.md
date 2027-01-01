@@ -426,11 +426,46 @@ Gemini provider for one real-model held-out-domain trial. Details, metrics,
 limitations and the planned report/UI readiness gates are in
 [`evaluation/README.md`](evaluation/README.md).
 
-The current local Web demo still uses a **separate AI interpretation flow**,
-not the full investigation Agent. The next stages are independent multi-domain
-evaluation, an evidence-grounded human-readable report contract, and the
-Agent-to-Web UI integration; do not portray existing static report cards as
-a completed interactive Agent demo.
+**Agent Demo V2 is now integrated into the local Web UI.** The new
+`/api/investigate` endpoint runs the actual bounded investigation using a
+deterministic source-only planner by default, or Gemini/OpenAI if explicitly
+enabled. It renders structured Report V2 JSON with prioritized input-contract
+signals, source anchors, countercheck states, suggested validation and an
+expandable audit trail. The legacy static evidence explorer remains available
+under an optional collapsible section.
+
+The UI offers **two allowlisted fictional repository sets**: the VN payments
+workflow and the separately evaluated US refunds fixture. Refund source route
+semantics are supplied through an explicit file-scoped `route-selectors.tsv`
+mapping, rather than inventing selector roles. The server binds only to
+`127.0.0.1`; no hosting, multi-tenant authorization, runtime deployment
+certification, or live repository onboarding is claimed.
+
+From the repository root, compile and start the local server:
+
+```bash
+mkdir -p out
+find repositories -name '*.java' -type f -print0 | xargs -0 javac -d out
+
+# Offline Agent demo — no API key required:
+java --add-modules jdk.compiler,jdk.httpserver -cp out   com.paymentlens.demo.PaymentLensWebServer
+# Open http://127.0.0.1:8080
+```
+
+For optional LLM planning, securely configure `GEMINI_API_KEY`,
+`PAYMENTLENS_LLM_PROVIDER=gemini`, `GEMINI_MODEL` and
+`PAYMENTLENS_LLM_ENABLED=true` **before** starting the server. Each
+investigation can make many model decisions; usage limits and costs may apply.
+The browser never receives the API key. For a machine-readable CLI result use
+`FeatureInvestigationCli --json`; the original verbose Markdown audit format
+remains the default.
+
+**Current gaps:** first benchmark is small; hidden-input priority precision
+is still weak, despite improved recall after explicit route mappings. Report
+priorities are source-derived review hints, not severity predictions. A true
+live progress stream, pause/cancel server execution, independently labeled
+cross-domain benchmark, source citation verification, and browser visual QA
+remain follow-up work.
 
 ### Gemini / OpenAI model provider selection
 
