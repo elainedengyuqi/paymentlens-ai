@@ -31,6 +31,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.Set;
 
 /**
@@ -48,7 +51,28 @@ public final class FeatureRouteApplicability {
         NOT_MATCHED_DECLARED_ROUTE,
         UNEVALUATED
     }
-    public record FeatureContext(String market, String paymentType) {}
+    /**
+     * Explicit analyst-supplied roles for source guard expressions, scoped to the
+     * EXACT relative file. Roles describe only selectors, not hidden prerequisites.
+     * These mappings are assumptions, not proof of value provenance or dispatch.
+     */
+    public record SelectorRoles(Map<String, String> exactExpressions) {
+        public SelectorRoles {
+            exactExpressions = Collections.unmodifiableMap(new LinkedHashMap<>(exactExpressions));
+        }
+        public static SelectorRoles empty() { return new SelectorRoles(Map.of()); }
+        String get(String file, String expression) {
+            return exactExpressions.get(file + "\u001f" + expression);
+        }
+    }
+    public record FeatureContext(String market, String paymentType, SelectorRoles roles) {
+        public FeatureContext(String market, String paymentType) {
+            this(market, paymentType, SelectorRoles.empty());
+        }
+        public FeatureContext {
+            roles = roles == null ? SelectorRoles.empty() : roles;
+        }
+    }
     public record Criterion(String selector, String expression, String literal) {}
     public record RouteEvidence(String file, long line, String condition,
                                 String targetMethod, List<Criterion> criteria,
@@ -60,6 +84,36 @@ public final class FeatureRouteApplicability {
     }
 
     private FeatureRouteApplicability() {}
+
+    /** Read small, explicitly authorized TSV: relative Java file TAB guard expression TAB market|paymentType.
+     * No ground-truth labels or hidden-input names are allowed/needed here.
+     */
+    public static SelectorRoles readSelectorRoles(Path file) throws IOException {
+        if (file == null || !Files.isRegularFile(file))
+            throw new IllegalArgumentException("Selector roles file missing");
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        if (lines.size() > 100) throw new IllegalArgumentException("Selector role limit exceeded");
+        Map<String, String> roles = new LinkedHashMap<>();
+        for (String row : lines) {
+            if (row.isBlank() || row.startsWith("#")) continue;
+            String[] fields = row.split("\t", -1);
+            if (fields.length != 3) throw new IllegalArgumentException("Expected 3 selector mapping fields");
+            String location = fields[0].trim().replace('\\', '/');
+            String expression = fields[1].trim();
+            String role = fields[2].trim();
+            Path relative = Path.of(location).normalize();
+            if (relative.isAbsolute() || relative.startsWith("..")
+                || !relative.toString().replace('\\','/').equals(location)
+                || !location.endsWith(".java")
+                || !expression.matches("[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*\\(\\))?")
+                || !(role.equals("market") || role.equals("paymentType")))
+                throw new IllegalArgumentException("Invalid selector-role mapping");
+            String key = location + "\u001f" + expression;
+            if (roles.putIfAbsent(key, role) != null)
+                throw new IllegalArgumentException("Ambiguous selector-role mapping");
+        }
+        return new SelectorRoles(roles);
+    }
 
     public static Review inspect(Path sourceRoot, FeatureFlowContext.Context flow,
                                  FeatureContext context) {
@@ -129,7 +183,8 @@ public final class FeatureRouteApplicability {
         }
 
         @Override public Void visitIf(IfTree tree, Void unused) {
-            List<Criterion> criteria = parseConjunction(tree.getCondition());
+            String guardFile = fileOf(getCurrentPath().getCompilationUnit());
+            List<Criterion> criteria = parseConjunction(tree.getCondition(), guardFile, feature);
             if (criteria != null && !criteria.isEmpty()) {
                 var calls = new TreePathScanner<Void, Void>() {
                     @Override public Void visitMethodInvocation(MethodInvocationTree call, Void ignored) {
@@ -143,16 +198,7 @@ public final class FeatureRouteApplicability {
                                     .getStartPosition(unit, tree);
                                 long line = offset < 0 ? -1 :
                                     unit.getLineMap().getLineNumber(offset);
-                                String file = "(unaddressable)";
-                                try {
-                                    Path full = Path.of(unit.getSourceFile().toUri())
-                                        .toAbsolutePath().normalize();
-                                    if (full.startsWith(root))
-                                        file = root.relativize(full).toString().replace('\\', '/');
-                                } catch (IllegalArgumentException | SecurityException ignoredPath) {
-                                    // Never invent a file address.
-                                }
-                                output.add(new RouteEvidence(file, line,
+                                output.add(new RouteEvidence(guardFile, line,
                                     tree.getCondition().toString(), target,
                                     criteria, evaluate(criteria, feature)));
                             }
@@ -165,6 +211,17 @@ public final class FeatureRouteApplicability {
                     tree.getThenStatement()), null);
             }
             return super.visitIf(tree, unused);
+        }
+
+        private String fileOf(CompilationUnitTree unit) {
+            try {
+                Path full = Path.of(unit.getSourceFile().toUri()).toAbsolutePath().normalize();
+                if (full.startsWith(root))
+                    return root.relativize(full).toString().replace('\\', '/');
+            } catch (IllegalArgumentException | SecurityException ignored) {
+                // Never invent a file address.
+            }
+            return "(unaddressable)";
         }
 
         private static String methodKey(ExecutableElement method) {
@@ -180,12 +237,13 @@ public final class FeatureRouteApplicability {
     }
 
     /** Reject unsupported conditions instead of inventing route interpretation. */
-    private static List<Criterion> parseConjunction(ExpressionTree expression) {
+    private static List<Criterion> parseConjunction(ExpressionTree expression,
+                                                     String sourceFile, FeatureContext context) {
         Tree tree = unwrap(expression);
         if (tree instanceof BinaryTree binary &&
             binary.getKind() == Tree.Kind.CONDITIONAL_AND) {
-            List<Criterion> left = parseConjunction(binary.getLeftOperand());
-            List<Criterion> right = parseConjunction(binary.getRightOperand());
+            List<Criterion> left = parseConjunction(binary.getLeftOperand(), sourceFile, context);
+            List<Criterion> right = parseConjunction(binary.getRightOperand(), sourceFile, context);
             if (left == null || right == null) return null;
             List<Criterion> both = new ArrayList<>(left);
             both.addAll(right);
@@ -199,7 +257,7 @@ public final class FeatureRouteApplicability {
             !(literal.getValue() instanceof String expected)) return null;
 
         String source = unwrap(call.getArguments().get(0)).toString();
-        String selector = selector(source);
+        String selector = selector(source, sourceFile, context);
         if (selector == null) return null;
         return List.of(new Criterion(selector, source, expected));
     }
@@ -213,13 +271,17 @@ public final class FeatureRouteApplicability {
      * Deliberately tiny, auditable source-selector vocabulary. Unknown
      * expressions cannot yield a positive/negative feature verdict.
      */
-    private static String selector(String source) {
-        return switch (source) {
+    private static String selector(String source, String sourceFile, FeatureContext context) {
+        String known = switch (source) {
             case "country", "countryCode", "market", "marketCode",
                 "request.getCountryCode()" -> "market";
             case "paymentType", "request.getPaymentType()" -> "paymentType";
             default -> null;
         };
+        String mapped = context == null ? null : context.roles().get(sourceFile, source);
+        // Conflicting role declarations fail closed, not silently override facts.
+        if (mapped != null && known != null && !mapped.equals(known)) return null;
+        return mapped != null ? mapped : known;
     }
 
     private static Match evaluate(List<Criterion> criteria, FeatureContext feature) {
