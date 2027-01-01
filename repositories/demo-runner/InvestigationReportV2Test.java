@@ -1,0 +1,84 @@
+package com.paymentlens.demo;
+
+import com.paymentlens.demo.FeatureInvestigationAgent.*;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+/** Offline source report contract. No LLM, billing or browser needed. */
+public final class InvestigationReportV2Test {
+    private InvestigationReportV2Test() {}
+
+    public static void main(String[] args) {
+        var vn = investigate("VN", "IBFT");
+        check(vn.stop() == Stop.FINISHED, "Expected complete bounded source investigation");
+        Object raw = SimpleJson.parse(InvestigationReportV2.toJson(vn,
+            new FeatureRouteApplicability.FeatureContext("VN", "IBFT"),
+            "unit-test", "deterministic baseline"));
+        Map<?,?> doc = object(raw);
+        check(InvestigationReportV2.SCHEMA.equals(doc.get("schema")), "Versioned contract required");
+        check("NOT_DETERMINED".equals(doc.get("readiness")),
+            "No source-only path may certify runtime readiness");
+        List<?> findings = (List<?>) doc.get("findings");
+        check(findings.size() == 3, "Expected three source-backed VN candidate inputs");
+        Map<?,?> first = object(findings.get(0));
+        check("cityCode".equals(first.get("inputName")), "Nullable upstream branch should sort first");
+        check("REVIEW_INPUT_CONTRACT".equals(first.get("priority")),
+            "Priority must be grounded in an explicit possible-null source branch");
+        check(Boolean.TRUE.equals(first.get("hasPossibleNullBranch")),
+            "Potential null branch must stay a conditional signal");
+        check("INCONCLUSIVE".equals(first.get("counterevidence")),
+            "Source-only countercheck remains inconclusive");
+        check(((List<?>) first.get("evidence")).stream().anyMatch(e ->
+            object(e).get("statement").toString().contains("POSSIBLE_NULL_ALTERNATIVE")),
+            "Priority must have a traceable source-only evidence record");
+        Map<?,?> summary = object(doc.get("summary"));
+        check(((Number) summary.get("candidateCount")).intValue() == 3,
+            "Candidate count must match ledger");
+        check(((Number) summary.get("counterchecksOutstanding")).intValue() == 0,
+            "Completed agent should have no outstanding source-only checks");
+        Map<?,?> audit = object(doc.get("audit"));
+        check(Boolean.TRUE.equals(audit.get("ledgerAlignedWithHistory")),
+            "Action-added counts must reconcile to evidence ledger");
+
+        var ph = investigate("PH", "IBFT");
+        Map<?,?> negative = object(SimpleJson.parse(InvestigationReportV2.toJson(ph,
+            new FeatureRouteApplicability.FeatureContext("PH","IBFT"),
+            "test-revision", "baseline")));
+        check(((List<?>)negative.get("findings")).isEmpty(),
+            "Off-route cases must not display a finding");
+        check("NOT_DETERMINED".equals(negative.get("readiness")),
+            "Empty source findings cannot be promoted to ready");
+
+        var hostile = new Snapshot("<script>alert('unsafe')</script>", Map.of(),
+            List.of(), List.of("Missing source data"), List.of(), 0);
+        Map<?,?> escaped = object(SimpleJson.parse(InvestigationReportV2.toJson(
+            new Run(hostile, Stop.PLANNER_ERROR, List.of()), null, "", "baseline")));
+        check(hostile.requirement().equals(escaped.get("requirement")),
+            "Untrusted requirement must round-trip safely as JSON string data");
+        check(((List<?>) escaped.get("findings")).isEmpty(),
+            "Planner failure must not manufacture findings");
+        check("PLANNER_ERROR".equals(escaped.get("stop")),
+            "Stopping reason cannot be hidden");
+
+        System.out.println("PASS structured report V2 source evidence, priority rationale, negatives and escaping");
+    }
+
+    private static Run investigate(String market, String type) {
+        return FeatureInvestigationAgent.run(
+            "Introduce beneficiary name validation for VN IBFT payments",
+            new FeatureInvestigationCli.BaselinePlanner(),
+            new FeatureInvestigationTools(Path.of("repositories"), "test-revision",
+                new FeatureRouteApplicability.FeatureContext(market,type)),
+            Limits.defaults());
+    }
+
+    private static Map<?,?> object(Object value) {
+        if (!(value instanceof Map<?,?> result)) throw new AssertionError("Expected object");
+        return result;
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
