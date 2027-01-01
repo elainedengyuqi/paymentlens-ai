@@ -38,7 +38,8 @@ public final class BlindEvaluationCli {
     }
     record Score(int tp, int fp, int fn) {}
     record CaseResult(CaseSpec spec, Set<String> predicted, int unparsed,
-                      Score score, Stop stop, int actions, int counterchecks,
+                      Score score, Set<String> firstVerify, Score firstVerifyScore,
+                      int unparsedFirstVerify, Stop stop, int actions, int counterchecks,
                       int counterchecksOutstanding, int modelCalls, long elapsedMs,
                       boolean hasUnknowns) {}
     record Suite(List<CaseResult> cases, boolean ai, String model) {
@@ -134,11 +135,20 @@ public final class BlindEvaluationCli {
                 if (name == null) unparsed++;
                 else predicted.add(name);
             }
+            // Evaluate what a human actually sees in the FIRST VERIFY section,
+            // using the same source-derived JSON contract as the browser.
+            // The independent expectedHidden labels are read only AFTER inference.
+            var context = new FeatureRouteApplicability.FeatureContext(
+                item.market(), item.paymentType(), roles);
+            var firstTier = firstVerifyFromReport(
+                InvestigationReportV2.toJson(run, context, "", "blind evaluation"));
             int counterchecks = (int) run.state().history().stream()
                 .filter(h -> h.action() == Action.SEEK_COUNTEREVIDENCE
                     && h.outcome() != Outcome.UNKNOWN).count();
             results.add(new CaseResult(item, Collections.unmodifiableSet(predicted),
-                unparsed, score(predicted, item.expectedHidden()), run.stop(),
+                unparsed, score(predicted, item.expectedHidden()),
+                firstTier.names(), score(firstTier.names(), item.expectedHidden()),
+                firstTier.unparsed(), run.stop(),
                 run.state().history().size(), counterchecks,
                 run.counterchecksOutstanding().size(), calls.get(),
                 (System.nanoTime()-started)/1_000_000L,
@@ -146,6 +156,29 @@ public final class BlindEvaluationCli {
         }
         if (results.isEmpty()) throw new IllegalArgumentException("Unknown benchmark case: " + only);
         return new Suite(results, ai, ai ? provider.provider() + "/" + provider.model() : "deterministic baseline");
+    }
+
+    record Tier(Set<String> names, int unparsed) {}
+
+    /** Reuses actual report schema, never asks the LLM to assign arbitrary severity. */
+    static Tier firstVerifyFromReport(String json) {
+        Object raw = SimpleJson.parse(json);
+        if (!(raw instanceof java.util.Map<?,?> doc)
+            || !InvestigationReportV2.SCHEMA.equals(doc.get("schema"))
+            || !(doc.get("findings") instanceof List<?> findings))
+            throw new IllegalArgumentException("Invalid Agent report contract");
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        int unparsed = 0;
+        for (Object value : findings) {
+            if (!(value instanceof java.util.Map<?,?> item))
+                throw new IllegalArgumentException("Invalid finding");
+            if (!"FIRST_VERIFY".equals(item.get("reviewTier"))) continue;
+            Object name = item.get("inputName");
+            if (name instanceof String n && n.matches("[a-zA-Z][a-zA-Z0-9]{1,79}"))
+                names.add(n);
+            else unparsed++;
+        }
+        return new Tier(Collections.unmodifiableSet(names), unparsed);
     }
 
     /** This is a CANDIDATE scoring proxy, not measured incident/defect precision. */
@@ -178,26 +211,36 @@ public final class BlindEvaluationCli {
             .append("**Scope:** Java source-only candidate discovery. Labels are isolated from ")
             .append("model prompts and analyzed source fixtures. These scores do NOT establish ")
             .append("a runtime defect rate, business impact, or production readiness.\n\n")
-            .append("| Case | Kind | Predicted candidates | Hidden labels | TP | FP | FN | Stop | Actions | Counterchecks | LLM calls |\n")
-            .append("|---|---|---|---|---:|---:|---:|---|---:|---:|---:|\n");
-        int tp=0, fp=0, fn=0, unparsed=0, incomplete=0, actions=0, modelCalls=0;
+            .append("| Case | Kind | All candidates | First verify | Priority labels | Candidate TP/FP/FN | First-verify TP/FP/FN | Stop | Actions | LLM calls |\n")
+            .append("|---|---|---|---|---|---|---|---|---:|---:|\n");
+        int tp=0, fp=0, fn=0, ptp=0, pfp=0, pfn=0;
+        int unparsed=0, unparsedFirst=0, incomplete=0, actions=0, modelCalls=0;
         long ms=0;
         for (CaseResult item : suite.cases()) {
             tp += item.score().tp();
             fp += item.score().fp();
             fn += item.score().fn();
+            ptp += item.firstVerifyScore().tp();
+            pfp += item.firstVerifyScore().fp();
+            pfn += item.firstVerifyScore().fn();
             unparsed += item.unparsed();
+            unparsedFirst += item.unparsedFirstVerify();
             actions += item.actions();
             modelCalls += item.modelCalls();
             ms += item.elapsedMs();
             if (item.stop() != Stop.FINISHED || item.counterchecksOutstanding() > 0
-                || item.unparsed() > 0) incomplete++;
+                || item.unparsed() > 0 || item.unparsedFirstVerify() > 0) incomplete++;
             out.append('|').append(item.spec().id()).append('|').append(item.spec().kind())
                 .append('|').append(join(item.predicted()))
+                .append('|').append(join(item.firstVerify()))
                 .append('|').append(join(item.spec().expectedHidden()))
-                .append('|').append(item.score().tp()).append('|').append(item.score().fp())
-                .append('|').append(item.score().fn()).append('|').append(item.stop())
-                .append('|').append(item.actions()).append('|').append(item.counterchecks())
+                .append('|').append(item.score().tp()).append('/').append(item.score().fp())
+                .append('/').append(item.score().fn())
+                .append('|').append(item.firstVerifyScore().tp()).append('/')
+                .append(item.firstVerifyScore().fp()).append('/')
+                .append(item.firstVerifyScore().fn())
+                .append('|').append(item.stop())
+                .append('|').append(item.actions())
                 .append('|').append(item.modelCalls()).append("|\n");
         }
         out.append("\n**Micro precision (priority hidden labels):** ")
@@ -206,13 +249,21 @@ public final class BlindEvaluationCli {
             .append(tp).append('/').append(fp).append('/').append(fn)
             .append(" | **Unparsed candidates:** ").append(unparsed)
             .append(" | **Incomplete investigations:** ").append(incomplete)
-            .append("\n\n**Operations:** ").append(actions).append(" actions, ")
+            .append("\n\n**First-verify tier (same report shown in UI):** micro precision ")
+            .append(ratio(ptp, ptp+pfp))
+            .append(" | micro recall ").append(ratio(ptp, ptp+pfn))
+            .append(" | TP/FP/FN ").append(ptp).append('/').append(pfp).append('/').append(pfn)
+            .append(" | unparsed first-verify labels ").append(unparsedFirst)
+            .append(". These are source-only **review-order** scores, not confirmed ")
+            .append("defect severity or a guarantee of prioritization quality.\n\n**Operations:** ").append(actions).append(" actions, ")
             .append(modelCalls).append(" logical LLM calls, ")
             .append(ms).append(" ms cumulative wall time (includes analysis; not API billing).\n\n")
             .append("**Interpretation:** Other discovered inputs are counted as false positives ")
             .append("for the *priority hidden-dependency label*, not proven incorrect code facts. ")
-            .append("No predictions in an off-route case is an appropriate abstention, ")
-            .append("not proof that the requested feature is ready. ")
+            .append("First-verify scoring uses the unchanged frozen labels; routine ")
+            .append("source inputs remain in the candidate denominator even when folded ")
+            .append("into the UI watch list. No predictions in an off-route case are ")
+            .append("an appropriate abstention, not proof that the feature is ready. ")
             .append("FINISHED only certifies the bounded investigation procedure.\n")
             .append("\n**Limitations:** This first benchmark has one familiar payment domain and ")
             .append("one small isolated refund-review domain; it is NOT yet a representative ")
