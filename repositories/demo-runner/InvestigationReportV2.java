@@ -61,7 +61,11 @@ public final class InvestigationReportV2 {
                     && h.evidenceId().equals(anchor.id()))
                 .map(h -> h.outcome().name()).findFirst().orElse("NOT_RUN");
 
-            if (possibleNull) nullReviewCount++;
+            // Only elevate a source-null hypothesis when an exact-symbol path
+            // and countercheck were also investigated in a complete run.
+            // A partial LLM/tool failure cannot look like a finished priority assessment.
+            boolean firstVerify = possibleNull && flowSeen && checked && run.stop() == Stop.FINISHED;
+            if (firstVerify) nullReviewCount++;
             else watchCount++;
             List<Object> sources = new ArrayList<>();
             sources.add(evidenceMap(anchor));
@@ -76,13 +80,15 @@ public final class InvestigationReportV2 {
             Map<String,Object> item = new LinkedHashMap<>();
             item.put("id", anchor.id());
             item.put("inputName", name);
-            item.put("priority", possibleNull ? "REVIEW_INPUT_CONTRACT" : "REVIEW_CONTEXT");
+            item.put("priority", firstVerify ? "REVIEW_INPUT_CONTRACT" : "REVIEW_CONTEXT");
             // Triage priority, NOT production severity or verified defect status.
-            item.put("reviewTier", possibleNull ? "FIRST_VERIFY" : "WATCH");
-            item.put("priorityReason", possibleNull
-                ? "A source-backed upstream branch may supply null; confirm the input contract before assuming the configuration lookup can execute as intended."
-                : "Connected input in the selected source path, but this bounded investigation did not record a possible-null branch for this input. Keep as dependency context, not a separate defect.");
-            item.put("title", possibleNull
+            item.put("reviewTier", firstVerify ? "FIRST_VERIFY" : "WATCH");
+            item.put("priorityReason", firstVerify
+                ? "A source-backed upstream branch may supply null, while the selected flow has been investigated and counterchecked. Confirm the input contract before assuming the configuration lookup can execute as intended."
+                : possibleNull
+                    ? "A possible-null branch was observed, but connected investigation or counterchecks are incomplete. Do not assign urgency until evidence is complete."
+                    : "Connected input in the selected source path, but this bounded investigation did not record a possible-null branch for this input. Keep as dependency context, not a separate defect.");
+            item.put("title", firstVerify
                 ? "Possible missing-input branch for " + name
                 : "Source-level dependency on " + name);
             item.put("explanation", "This source guard and its connected flow identify a potential input prerequisite. "
@@ -101,7 +107,7 @@ public final class InvestigationReportV2 {
             findings.add(item);
         }
         findings.sort(Comparator.comparingInt((Map<String,Object> item) ->
-            Boolean.TRUE.equals(item.get("hasPossibleNullBranch")) ? 0 : 1)
+            "FIRST_VERIFY".equals(item.get("reviewTier")) ? 0 : 1)
             .thenComparing(item -> (String) item.get("id")));
 
         long done = snapshot.history().stream()
