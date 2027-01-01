@@ -93,6 +93,10 @@ jobs:
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.RouteSelectorRolesTest
       - name: Test structured Agent Report V2 source evidence and negative controls
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.InvestigationReportV2Test
+      - name: Verify clean compact JSON CLI without raw graph dump
+        run: |
+          java --add-modules jdk.compiler -cp out             com.paymentlens.demo.FeatureInvestigationCli             --market VN --payment-type IBFT --json             "Introduce beneficiary name validation for VN IBFT payments"             > /tmp/paymentlens-agent-report-v2.json
+          node -e 'const raw=require("node:fs").readFileSync("/tmp/paymentlens-agent-report-v2.json","utf8"); const r=JSON.parse(raw); if(r.schema!=="paymentlens.investigation.v2" || r.stop!=="FINISHED" || r.findings.length!==3 || raw.length>150000) throw new Error("Unclean or oversized Agent CLI JSON"); console.log("PASS compact parseable Agent Report V2 JSON without graph dump");'
       - name: Test blind benchmark scoring and isolated refund fixture
         run: java --add-modules jdk.compiler -cp out com.paymentlens.demo.BlindEvaluationCliTest
       - name: Run offline blind benchmark baseline and negative controls
