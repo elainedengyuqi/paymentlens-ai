@@ -97,7 +97,7 @@ public final class FeatureInvestigationCli {
         System.out.println("FINISHED means the selected investigation actions completed; it does not mean the feature is ready.");
     }
 
-    private static String readRevision(Path sourceRoot) {
+    static String readRevision(Path sourceRoot) {
         try {
             String directory = sourceRoot.toAbsolutePath().normalize().toString();
             Process rev = new ProcessBuilder("git", "-C", directory, "rev-parse", "HEAD")
